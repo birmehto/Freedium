@@ -4,7 +4,7 @@
 
 **Read any Medium story — free, clean, and distraction-free.**
 
-[![Version](https://img.shields.io/badge/Release-v1.3.1-2E8B57?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
+[![Version](https://img.shields.io/badge/Release-v1.3.2-2E8B57?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Android-blue?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/birmehto/Freedium?style=flat-square)](https://github.com/birmehto/Freedium/stargazers)

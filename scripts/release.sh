@@ -2,19 +2,20 @@
 #
 # Freedium Android release script.
 #
-# Builds all Android APK variants (universal + per-ABI splits), then creates
-# a GitHub release tagged with the version from pubspec.yaml and uploads every
-# APK as a release asset.
+# Builds reproducible per-ABI split APKs (and a universal APK) inside the
+# canonical `/var/tmp/com.bir.freedium` directory matching the F-Droid recipe,
+# then creates/updates the GitHub release and uploads every APK as a release
+# asset.
 #
 # Usage:
-#   ./scripts/release.sh            # auto version from pubspec.yaml (assumes tag exists)
-#   ./scripts/release.sh v1.2.3     # explicit tag/version
+#   ./scripts/release.sh            # auto version from pubspec.yaml
+#   ./scripts/release.sh v1.3.2     # explicit tag/version
 #
 # Prerequisites:
-#   - Flutter SDK on PATH
+#   - Flutter SDK on PATH (or at /home/bir/Android/flutter/bin/flutter)
 #   - GitHub CLI (gh) authenticated
 #   - android/key.properties with a valid signing config
-#   - git branch pushed (release created from current HEAD, tags are NOT pushed)
+#   - git branch and tag pushed before creating the release
 #
 # Requires network to publish to GitHub.
 
@@ -24,6 +25,12 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+if ! command -v flutter >/dev/null 2>&1; then
+  if [[ -x "/home/bir/Android/flutter/bin/flutter" ]]; then
+    export PATH="/home/bir/Android/flutter/bin:$PATH"
+  fi
+fi
+
 VERSION_TAG="${1:-}"
 if [[ -z "$VERSION_TAG" ]]; then
   VERSION_TAG="v$(grep '^version:' pubspec.yaml | sed 's/^version: *//' | cut -d'+' -f1)"
@@ -31,36 +38,57 @@ fi
 
 DIST_DIR="$REPO_ROOT/release-apks"
 NOTES_FILE="$REPO_ROOT/RELEASE_NOTES.md"
+BUILD_WORKSPACE="/var/tmp/com.bir.freedium"
 
 # ── Preflight ───────────────────────────────────────────────────────────────
 command -v flutter >/dev/null 2>&1 || { echo "ERROR: flutter not found on PATH" >&2; exit 1; }
 command -v gh >/dev/null 2>&1 || { echo "ERROR: gh (GitHub CLI) not found on PATH" >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "ERROR: gh is not authenticated" >&2; exit 1; }
 [[ -d "$REPO_ROOT/android" ]] || { echo "ERROR: android/ directory missing" >&2; exit 1; }
+[[ -f "$REPO_ROOT/android/key.properties" ]] || { echo "ERROR: android/key.properties missing" >&2; exit 1; }
 
-# ── Build stale branch guard ────────────────────────────────────────────────
-if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-  echo "NOTE: release '$VERSION_TAG' already exists — APKs will be added to it."
+# ── Prepare canonical build workspace (matches F-Droid recipe) ──────────────
+cleanup() {
+  rm -rf "$BUILD_WORKSPACE"
+}
+trap cleanup EXIT
+
+rm -rf "$BUILD_WORKSPACE"
+mkdir -p "$BUILD_WORKSPACE"
+
+git -C "$REPO_ROOT" archive HEAD | tar -x -C "$BUILD_WORKSPACE"
+rm -rf "$BUILD_WORKSPACE/linux"
+cp "$REPO_ROOT/android/key.properties" "$BUILD_WORKSPACE/android/key.properties"
+if [[ -f "$REPO_ROOT/android/local.properties" ]]; then
+  cp "$REPO_ROOT/android/local.properties" "$BUILD_WORKSPACE/android/local.properties"
 fi
 
-# ── Build APKs ──────────────────────────────────────────────────────────────
+# ── Build APKs inside canonical path ────────────────────────────────────────
+pushd "$BUILD_WORKSPACE" >/dev/null
+export PUB_CACHE="$BUILD_WORKSPACE/.pub-cache"
+flutter config --no-analytics
+flutter pub get --enforce-lockfile
+
+echo "==> Building per-ABI split APKs ($VERSION_TAG)"
+flutter build apk --release --split-per-abi --target-platform=android-arm
+flutter build apk --release --split-per-abi --target-platform=android-arm64
+flutter build apk --release --split-per-abi --target-platform=android-x64
+
 echo "==> Building universal APK ($VERSION_TAG)"
 flutter build apk --release
-
-echo "==> Building split APKs ($VERSION_TAG)"
-flutter build apk --release --split-per-abi
+popd >/dev/null
 
 # ── Collect artifacts ───────────────────────────────────────────────────────
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
-cp build/app/outputs/flutter-apk/app-release.apk \
+cp "$BUILD_WORKSPACE/build/app/outputs/flutter-apk/app-release.apk" \
    "$DIST_DIR/Freedium-$VERSION_TAG-universal.apk"
-cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+cp "$BUILD_WORKSPACE/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" \
    "$DIST_DIR/Freedium-$VERSION_TAG-arm64-v8a.apk"
-cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+cp "$BUILD_WORKSPACE/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk" \
    "$DIST_DIR/Freedium-$VERSION_TAG-armeabi-v7a.apk"
-cp build/app/outputs/flutter-apk/app-x86_64-release.apk \
+cp "$BUILD_WORKSPACE/build/app/outputs/flutter-apk/app-x86_64-release.apk" \
    "$DIST_DIR/Freedium-$VERSION_TAG-x86_64.apk"
 
 echo "==> APKs prepared:"

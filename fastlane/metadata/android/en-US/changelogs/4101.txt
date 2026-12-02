@@ -1,0 +1,7 @@
+Version 1.3.2 (build 410)
+
+- Redesigned editorial UI with Lucide icons and five reader themes.
+- Reader palette applied before first paint; pop-ups blocked at source.
+- Offline saved library with Drift/SQLite and scroll restoration.
+- Five mirrors with automatic fallback; bundled fonts (offline).
+- Per-ABI split APKs with reproducible upstream-signed builds.

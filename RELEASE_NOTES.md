@@ -1,6 +1,10 @@
 ![Freedium banner](https://raw.githubusercontent.com/birmehto/Freedium/main/screenshots/banner.jpg)
 
-## ✨ What's New in v1.3.1
+## ✨ What's New in v1.3.2
+
+- **📦 Reproducible F-Droid builds** — per-ABI `versionCode * 10 + 1/2/3` scheme (`4101`, `4102`, `4103`), deterministic JNI native build (`--build-id=none`), and canonical release build workspace so F-Droid verifies and ships the upstream-signed APKs.
+
+## ✨ Included from v1.3.1
 
 - **📦 F-Droid compliance** — pinned Flutter SDK version (`.flutter-version`), per-ABI F-Droid build recipe, and strictly monotonic version code (`8`, split `1008`/`2008`/`4008`).
 
@@ -16,4 +20,4 @@
 ## 📥 Installation
 
 - **Google Play:** Install and receive automatic updates from [Google Play](https://play.google.com/store/apps/details?id=com.bir.freedium).
-- **Direct APK:** Download `Freedium-v1.3.1-universal.apk` (or your device's architecture APK such as `arm64-v8a`) directly from the release assets below.
+- **Direct APK:** Download `Freedium-v1.3.2-universal.apk` (or your device's architecture APK such as `arm64-v8a`) directly from the release assets below.

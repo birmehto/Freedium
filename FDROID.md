@@ -20,12 +20,12 @@ the **full 40-character commit hash** in `commit:`.
 ```bash
 git checkout main
 git pull
-git tag -a v1.3.1 -m "Freedium 1.3.1"
-git push origin main v1.3.1
-git rev-parse v1.3.1^{commit}
+git tag -a v1.3.2 -m "Freedium 1.3.2"
+git push origin main v1.3.2
+git rev-parse v1.3.2^{commit}
 ```
 
-Make sure `pubspec.yaml` says `version: 1.3.1+8` and that the tag points at that
+Make sure `pubspec.yaml` says `version: 1.3.2+410` and that the tag points at that
 commit. Before tagging, verify the build locally:
 
 ```bash
@@ -60,8 +60,8 @@ Make sure your `fdroiddata` fork is public and the `com.bir.freedium` branch is
 
 Copy only `metadata/com.bir.freedium.yml` into `fdroiddata` (do **not** add
 `summary.txt`, descriptions, or images inside `fdroiddata` — F-Droid reads
-those from upstream `fastlane/`), and replace `commit: v1.3.1` with the full
-40-character hash from `git rev-parse v1.3.1^{commit}`:
+those from upstream `fastlane/`), and replace `commit: v1.3.2` with the full
+40-character hash from `git rev-parse v1.3.2^{commit}`:
 
 ```bash
 cp /path/to/Freedium/fdroid/com.bir.freedium.yml metadata/com.bir.freedium.yml

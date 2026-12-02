@@ -4,6 +4,13 @@ All notable changes to Freedium are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-02
+
+### Changed
+- Added per-ABI `versionCode * 10 + abiCode` scheme in `android/app/build.gradle.kts` (`1` = `armeabi-v7a`, `2` = `arm64-v8a`, `3` = `x86_64`) via `androidComponents.onVariants`.
+- Disabled the ELF GNU build-id in `:jni` (`-Wl,--build-id=none`) and standardized release builds in `/var/tmp/com.bir.freedium` for bit-for-bit reproducible F-Droid builds.
+- Updated F-Droid recipe to follow `templates/build-flutter.yml` with `binary:` release APK URLs and `AllowedAPKSigningKeys`.
+
 ## [1.3.1] - 2026-12-02
 
 ### Changed
