@@ -1,0 +1,8 @@
+Version 1.3.1 (build 8)
+
+- Redesigned UI with an editorial masthead and Lucide icons.
+- Reader theme applied before first paint; pop-ups blocked at source.
+- Same article can be re-shared; restored tasks land on Home.
+- Five mirrors with automatic fallback and stable ordering.
+- Bundled fonts (no runtime requests to Google Fonts).
+- Per-ABI split APKs and pinned Flutter SDK for F-Droid builds.

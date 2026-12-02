@@ -7,33 +7,35 @@ source. This guide covers everything on our side of that process.
 
 The app repository contains:
 
-- `fastlane/metadata/android/en-US/` — title, descriptions, changelog, icon and
-  screenshots. F-Droid reads these directly from the source repository.
-- `fdroid/com.bir.freedium.yml` — a copy-ready recipe for `fdroiddata`.
+- `fastlane/metadata/android/en-US/` — title, descriptions, changelogs (`<versionCode>.txt`), icon, and screenshots. F-Droid reads these directly from the source repository.
+- `.flutter-version` — pinned Flutter SDK tag (`3.50.1`) checked out during F-Droid `prebuild`.
+- `fdroid/com.bir.freedium.yml` — a copy-ready recipe template for `fdroiddata` (replace `commit:` with the full 40-character commit hash of the release tag before committing to `fdroiddata`).
+- `fdroid/MR_DESCRIPTION.md` — a pre-filled copy of `fdroiddata`'s `.gitlab/merge_request_templates/Default.md`.
 
 ## 1. Publish a tagged release
 
-F-Droid builds a specific commit, not a branch head. The recipe points at the
-tag `v1.3.0`.
+F-Droid builds a specific commit, not a branch head, and `fdroiddata` requires
+the **full 40-character commit hash** in `commit:`.
 
 ```bash
 git checkout main
 git pull
-git tag -a v1.3.0 -m "Freedium 1.3.0"
-git push origin v1.3.0
+git tag -a v1.3.1 -m "Freedium 1.3.1"
+git push origin main v1.3.1
+git rev-parse v1.3.1^{commit}
 ```
 
-Make sure `pubspec.yaml` says `version: 1.3.0+7` and that the tag points at that
-commit. If you use a different commit, change `commit:` in the recipe to match.
-
-Before tagging, verify the build locally:
+Make sure `pubspec.yaml` says `version: 1.3.1+8` and that the tag points at that
+commit. Before tagging, verify the build locally:
 
 ```bash
-flutter pub get
+flutter pub get --enforce-lockfile
 dart run build_runner build
 flutter analyze
 flutter test
-flutter build apk --release
+flutter build apk --release --split-per-abi --target-platform=android-arm
+flutter build apk --release --split-per-abi --target-platform=android-arm64
+flutter build apk --release --split-per-abi --target-platform=android-x64
 ```
 
 The release build works without `android/key.properties`: Gradle falls back to
@@ -47,15 +49,24 @@ the CLI:
 ```bash
 glab repo fork fdroid/fdroiddata --clone
 cd fdroiddata
-git checkout -b com.bir.freedium
+git fetch upstream
+git checkout -b com.bir.freedium upstream/master
 ```
 
+Make sure your `fdroiddata` fork is public and the `com.bir.freedium` branch is
+**not protected** in GitLab repository settings.
+
 ## 3. Add the recipe
+
+Copy only `metadata/com.bir.freedium.yml` into `fdroiddata` (do **not** add
+`summary.txt`, descriptions, or images inside `fdroiddata` — F-Droid reads
+those from upstream `fastlane/`), and replace `commit: v1.3.1` with the full
+40-character hash from `git rev-parse v1.3.1^{commit}`:
 
 ```bash
 cp /path/to/Freedium/fdroid/com.bir.freedium.yml metadata/com.bir.freedium.yml
 git add metadata/com.bir.freedium.yml
-git commit -m "New app: com.bir.freedium (Freedium)"
+git commit -m "New app: Freedium"
 ```
 
 If you have `fdroidserver` installed, validate the metadata before pushing:
@@ -72,39 +83,23 @@ python3 -c "import yaml; yaml.safe_load(open('metadata/com.bir.freedium.yml'))"
 
 ## 4. Open the merge request
 
-```bash
-git push -o merge_request.create \
-  -o merge_request.title="New app: com.bir.freedium (Freedium)" \
-  -o merge_request.label="new app"
-```
+- **Title** must follow `"New app: app name"` format: `New app: Freedium`
+- **Description** must follow `fdroiddata`'s `.gitlab/merge_request_templates/Default.md`
+  (use `fdroid/MR_DESCRIPTION.md` verbatim).
 
-Without `glab`, push the branch and use **Merge requests → New merge request**
-in the GitLab web UI. In the description, link the source repository, the tag
-and the release notes, and state plainly that the app uses public third-party
-mirrors.
+```bash
+git push -u origin com.bir.freedium
+glab mr create \
+  --repo fdroid/fdroiddata \
+  --source-branch com.bir.freedium \
+  --target-branch master \
+  --title "New app: Freedium" \
+  --description "$(cat /path/to/Freedium/fdroid/MR_DESCRIPTION.md)"
+```
 
 ## 5. What to expect
 
-- A build server checks out the tag, installs the Flutter srclib and rebuilds
-  the APK. If the build fails, the merge request gets a log with the error.
-- A maintainer reviews the metadata, the license, the anti-features and the
-  screenshots. Questions are posted on the MR — reply there.
-- Reviews can take weeks; F-Droid is volunteer-run. Do not open a second MR for
-  the same app.
-- Once merged, the app appears in the F-Droid repository with the next index
-  update. Updates are submitted by changing `versionName`, `versionCode` and
-  `commit` in the same metadata file.
-
-## Before you submit: read this
-
-Freedium fetches Medium stories through public third-party mirrors. That is why
-the recipe declares `NonFreeNet` and `TetheredNet`: the app's own code is MIT
-licensed, but reading an article depends on external services the project does
-not control. F-Droid's inclusion policy also considers copyright and
-paywall-circumvention tools; a maintainer may decline the app regardless of how
-clean the build is. Declaring the anti-features honestly is the best thing we
-can do — do not remove them to make the review easier.
-
-If the app is declined, the alternative is an **RFP** (Request For Packaging)
-at <https://gitlab.com/fdroid/rfp>, which asks the community to decide whether
-to package it. Either way, keep the MR or RFP open and respond to feedback.
+- All GitLab CI jobs (`fdroid lint`, `check source code`, `checkupdates`, `fdroid build`, `check apk`, etc.) must pass with zero unexplained warnings.
+- A maintainer reviews the metadata, template checklist, license, anti-features, and screenshots. Questions are posted on the MR — reply there.
+- Reviews can take weeks; F-Droid is volunteer-run. Do not open multiple open MRs for the same app.
+- Once merged, `AutoUpdateMode: Version` and `UpdateCheckMode: Tags` automatically pick up future `vX.Y.Z` tags using `pubspec.yaml` and `.flutter-version`.

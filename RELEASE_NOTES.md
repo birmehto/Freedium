@@ -1,6 +1,10 @@
 ![Freedium banner](https://raw.githubusercontent.com/birmehto/Freedium/main/screenshots/banner.jpg)
 
-## ✨ What's New in v1.3.0
+## ✨ What's New in v1.3.1
+
+- **📦 F-Droid compliance** — pinned Flutter SDK version (`.flutter-version`), per-ABI F-Droid build recipe, and strictly monotonic version code (`8`, split `1008`/`2008`/`4008`).
+
+## ✨ Included from v1.3.0
 
 - **🖌️ Redesigned UI** — a fresh editorial masthead, Lucide icons, calmer spacing and one shared motion system across Home, Library, Settings and the reader.
 - **📖 Better reader** — the theme is applied before the first paint, pop-ups are blocked at their source, and links shared into the app work every time.
@@ -12,4 +16,4 @@
 ## 📥 Installation
 
 - **Google Play:** Install and receive automatic updates from [Google Play](https://play.google.com/store/apps/details?id=com.bir.freedium).
-- **Direct APK:** Download `Freedium-v1.3.0-universal.apk` (or your device's architecture APK such as `arm64-v8a`) directly from the release assets below.
+- **Direct APK:** Download `Freedium-v1.3.1-universal.apk` (or your device's architecture APK such as `arm64-v8a`) directly from the release assets below.
