@@ -58,6 +58,15 @@ class _ArticleWebViewState extends State<ArticleWebView> {
   }
 
   @override
+  void dispose() {
+    // The controller is app-scoped: tell it the page it was driving is gone, so
+    // theme and typography listeners stop running JavaScript against a WebView
+    // that no longer exists.
+    _controller.detachWebView(_webViewController);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return WebViewWidget(
       controller: _webViewController,
@@ -220,11 +229,17 @@ class _ArticleWebViewState extends State<ArticleWebView> {
     if (statusCode >= 500) {
       unawaited(_controller.handleServerError(statusCode));
     } else if (statusCode >= 400) {
+      // A 4xx is about this article, not the mirror's health: archive.ph
+      // answers 404 for anything it never captured, and a bot check answers
+      // 403. The reader still walks to the next source, but the source keeps
+      // its health — three unarchived articles must not retire a working mirror
+      // for the rest of the session.
       unawaited(
         _controller.onPageError(
           statusCode == 404
               ? 'Article not found (404).'
               : 'Server error ($statusCode)',
+          mirrorFailure: false,
         ),
       );
     }

@@ -44,7 +44,7 @@ void main() {
     services = registerServices();
   });
 
-  Widget buildPage(ArticleState state) {
+  Widget buildPage(ArticleState state, {double textScale = 1}) {
     final container = ProviderContainer(
       parent: services.container,
       overrides: [
@@ -57,7 +57,10 @@ void main() {
 
     return wrapTestApp(
       container: container,
-      child: const ArticlePage(request: ArticleRequest(url: _url)),
+      child: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        child: const ArticlePage(request: ArticleRequest(url: _url)),
+      ),
     );
   }
 
@@ -84,6 +87,31 @@ void main() {
       expect(find.text('Browser'), findsOneWidget);
       expect(find.text('Refresh'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the action strip grows instead of overflowing at 2x text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildPage(
+          const ArticleState(
+            originalUrl: _url,
+            isLoading: false,
+            isInitialLoad: false,
+            readingTime: 5,
+          ),
+          textScale: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // A fixed 56px strip overflowed by 12px once the labels doubled.
+      expect(tester.takeException(), isNull);
+      for (final label in ['Style', 'Share', 'Browser', 'Refresh']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      // The reading estimate steps aside rather than colliding with the title.
+      expect(find.text('5 min read'), findsNothing);
     });
 
     testWidgets('shows the editorial error state', (tester) async {

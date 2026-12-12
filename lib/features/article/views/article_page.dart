@@ -65,6 +65,13 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
         ? '${rawTitle.substring(0, 39)}…'
         : rawTitle;
 
+    // At a large system text scale the title needs the whole bar, and pinning
+    // the estimate next to it leaves the two touching. The estimate is a
+    // convenience, so it steps aside rather than squeezing the title.
+    final showReadingTime =
+        state.readingTime > 0 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+
     return Scaffold(
       backgroundColor: paper,
       appBar: AppBar(
@@ -86,9 +93,9 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
           style: Theme.of(context).textTheme.titleMedium?.copyWith(color: ink),
         ),
         actions: [
-          if (state.readingTime > 0)
+          if (showReadingTime)
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.only(left: 12, right: 4),
               child: Center(
                 child: Text(
                   '${state.readingTime} min read',
@@ -304,36 +311,42 @@ class _ActionStrip extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _Action(
-                icon: LucideIcons.palette,
-                label: 'Style',
-                color: ink,
-                onTap: () => showReaderAppearanceSheet(context),
-              ),
-              _Action(
-                icon: LucideIcons.share2,
-                label: 'Share',
-                color: ink,
-                onTap: controller.shareArticle,
-              ),
-              _Action(
-                icon: LucideIcons.externalLink,
-                label: 'Browser',
-                color: ink,
-                onTap: controller.openInBrowser,
-              ),
-              _Action(
-                icon: LucideIcons.refreshCw,
-                label: 'Refresh',
-                color: ink,
-                onTap: controller.requestRefresh,
-              ),
-            ],
+        // Grows with the system text scale instead of clipping the labels at a
+        // fixed 56; 56 is the floor so the strip looks unchanged at the default
+        // size.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _Action(
+                  icon: LucideIcons.palette,
+                  label: 'Style',
+                  color: ink,
+                  onTap: () => showReaderAppearanceSheet(context),
+                ),
+                _Action(
+                  icon: LucideIcons.share2,
+                  label: 'Share',
+                  color: ink,
+                  onTap: controller.shareArticle,
+                ),
+                _Action(
+                  icon: LucideIcons.externalLink,
+                  label: 'Browser',
+                  color: ink,
+                  onTap: controller.openInBrowser,
+                ),
+                _Action(
+                  icon: LucideIcons.refreshCw,
+                  label: 'Refresh',
+                  color: ink,
+                  onTap: controller.requestRefresh,
+                ),
+              ],
+            ),
           ),
         ),
       ),

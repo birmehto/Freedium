@@ -56,27 +56,34 @@ class _TabBar extends StatelessWidget {
     final accent = AppTheme.accent(context);
 
     return Container(
+      key: const ValueKey('app-tab-bar'),
       decoration: BoxDecoration(
         color: AppTheme.paper(context),
         border: Border(top: BorderSide(color: rule, width: 1)),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: _TabItem(
-                    item: _items[i],
-                    active: selected == i,
-                    muted: muted,
-                    accent: accent,
-                    onTap: () => onSelected(i),
+        // A minimum rather than a fixed height: the labels scale with the
+        // reader's system font size, and a fixed 64 clipped them at the top of
+        // Android's range.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: _TabItem(
+                      item: _items[i],
+                      active: selected == i,
+                      muted: muted,
+                      accent: accent,
+                      onTap: () => onSelected(i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -106,6 +113,9 @@ class _TabItem extends StatelessWidget {
       onTap: onTap,
       radius: 32,
       child: Column(
+        // Without this the column claims the full height a loose parent offers,
+        // which squeezes the page body to nothing.
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(active ? item.active : item.icon, size: 21, color: color),

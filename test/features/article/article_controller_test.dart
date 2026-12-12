@@ -329,6 +329,30 @@ void main() {
   });
 
   group('mirror health', () {
+    test('a missing article does not retire the mirror that answered', () async {
+      await controller.open(const ArticleRequest(url: url));
+      final source = resolver.sources.first;
+      final failedBy = source.consecutiveFailures;
+
+      // What the WebView reports for a 404: this article is not on this mirror.
+      await controller.onPageError(
+        'Article not found (404).',
+        mirrorFailure: false,
+      );
+
+      expect(source.consecutiveFailures, failedBy);
+    });
+
+    test('a transport failure still retires the mirror', () async {
+      await controller.open(const ArticleRequest(url: url));
+      final source = resolver.sources.first;
+      final failedBy = source.consecutiveFailures;
+
+      await controller.onPageError('Connection failed.');
+
+      expect(source.consecutiveFailures, failedBy + 1);
+    });
+
     test('a saved copy is not a sign that the mirror worked', () async {
       const offlineUrl = 'https://medium.com/@someone/offline-story';
       await services.storage.cache.save(
@@ -386,6 +410,21 @@ void main() {
         async.elapse(AppConstants.webViewTimeout * 2);
 
         expect(beforeClose.isLoading, isTrue);
+      });
+    });
+
+    test('detachWebView stops the watchdog of a closed reader page', () {
+      fakeAsync((async) {
+        // Without a fallback left, a watchdog that survives the page would put
+        // a timeout error on a screen the reader has already left.
+        services.storage.preferences.autoFallback = false;
+
+        controller.onPageStart(mirrorUrl);
+        controller.detachWebView();
+
+        async.elapse(AppConstants.webViewTimeout * 2);
+
+        expect(state().errorMessage, isEmpty);
       });
     });
   });

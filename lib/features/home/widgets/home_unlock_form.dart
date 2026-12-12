@@ -87,8 +87,10 @@ class HomeUnlockForm extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 24),
-        SizedBox(
-          height: 50,
+        ConstrainedBox(
+          // A floor, not a fixed height: "Unlock story" is text, and a 50px
+          // box clipped it once the reader raised their system font size.
+          constraints: const BoxConstraints(minHeight: 50),
           child: ElevatedButton(
             onPressed: state.isLoading ? null : controller.submit,
             style: ElevatedButton.styleFrom(

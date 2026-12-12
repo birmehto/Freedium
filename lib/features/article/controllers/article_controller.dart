@@ -246,6 +246,20 @@ class ArticleController extends Notifier<ArticleState> {
     injectCustomCSS();
   }
 
+  /// Releases [view] when the page that owned it is popped.
+  ///
+  /// The notifier outlives the reader screen, so without this the closed page's
+  /// WebView stays reachable: a later theme or typography change would run
+  /// JavaScript against a disposed view, and the watchdog would keep arming
+  /// itself for a page nobody is looking at. [view] is compared by identity so
+  /// disposing an older, covered page cannot clear the WebView of a newer one.
+  void detachWebView([WebViewController? view]) {
+    if (view != null && !identical(webViewController, view)) return;
+    webViewController = null;
+    _loadingTimer?.cancel();
+    _loadingTimer = null;
+  }
+
   void onPageLoaded() {
     _stopLoading();
 
@@ -257,13 +271,20 @@ class ArticleController extends Notifier<ArticleState> {
     unawaited(_onContentReady());
   }
 
-  Future<void> onPageError(String message) async {
+  /// Records that the loaded document failed.
+  ///
+  /// [mirrorFailure] is what a request-level failure means for the mirror that
+  /// answered: a timeout or a 5xx is the source being down, while a 4xx is the
+  /// article not being there (archive.ph answers 404 for anything it has never
+  /// captured, and a bot check answers 403). Only the first kind counts against
+  /// the mirror's health; both kinds move on to the next source.
+  Future<void> onPageError(String message, {bool mirrorFailure = true}) async {
     if (_errorHandled || _disposed) return;
     _errorHandled = true;
     _stopLoading();
 
     final resolver = ref.read(articleResolverProvider);
-    resolver.reportFailure();
+    if (mirrorFailure) resolver.reportFailure();
 
     // Try the next mirror before showing a failure. Already tried mirrors are
     // excluded so the reader walks the catalog instead of bouncing between two.
