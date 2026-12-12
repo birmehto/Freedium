@@ -77,6 +77,10 @@ Releases are manual via the tag-driven script:
 
 The script builds the release artifacts and publishes the GitHub release via `gh`. Keep `CHANGELOG.md` and `RELEASE_NOTES.md` up to date around a release.
 
+### F-Droid
+
+`fdroid/com.bir.freedium.yml` is a copy-ready `fdroiddata` recipe: set its `commit:` to the full 40-character hash of the release tag, then open a merge request against [fdroiddata](https://gitlab.com/fdroid/fdroiddata). F-Droid rebuilds from source using the pinned `.flutter-version` and reads store text from `fastlane/metadata/android/en-US/`.
+
 ## Feedback
 
 Bugs and requests: open an issue at <https://github.com/birmehto/Freedium/issues>. Email: birmehto@gmail.com.

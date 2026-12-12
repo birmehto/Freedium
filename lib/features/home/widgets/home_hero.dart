@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// The editorial masthead: one small green signal, a serif name and a single
-/// quiet line. No gradient, badge or decorative icon.
+/// The editorial masthead: a serif name and a single quiet line. No gradient,
+/// badge or decorative icon.
 class HomeHero extends StatelessWidget {
   const HomeHero({super.key});
 
@@ -15,26 +15,6 @@ class HomeHero extends StatelessWidget {
 
     return Column(
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: AppTheme.accent(context),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'READ WITHOUT NOISE',
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: muted, letterSpacing: 1.6),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
         Text(
           'Freedium',
           textAlign: TextAlign.center,

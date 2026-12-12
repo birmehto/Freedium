@@ -42,7 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [1.3.0] - 2026-11-27
 
 ### Added
-- **F-Droid readiness**: bundled fonts, reproducible build settings, fastlane metadata and an `fdroiddata` recipe with a submission guide in `FDROID.md`.
+- **F-Droid readiness**: bundled fonts, reproducible build settings, fastlane metadata and a copy-ready `fdroiddata` recipe in `fdroid/` (see the F-Droid section of `CONTRIBUTING.md`).
 - **One shared motion system** (`AppAnimator`) for page routes, state swaps, entrances and toggle pulses, used across Home, Library, Settings and the reader.
 - **Lucide icons** (`lucide_icons_flutter`) across the UI, with the filled Material heart reserved for the saved state so "already in the library" is unmistakable.
 - **Five reading sources** in the fallback chain: Freedium Mirror, Freedium Web, Freedium backup, Archive.ph and Archive.is, with redirect-host aliases so archive hops stay inside the reader.
