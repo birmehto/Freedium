@@ -12,15 +12,13 @@ All user data lives on-device in a local SQLite database (managed by Drift) and 
 |-------|------|
 | `PreferencesStore` | Theme mode (system/light/dark), reader settings (reader theme, font family, font size), preferred mirror, auto-fallback flag |
 | `LibraryStore` | Favorites (title, URL, author, domain) and cached article metadata (title, author, publication, word count, reading time, published date) |
-| `ArticleCacheStore` | The text of articles you read, for offline reading, with the URL it belongs to and its metadata |
-| `ReadingProgressStore` | How far you got through each article (scroll position and fraction read) and when |
+| `ArticleCacheStore` | The text of the stories you saved, for offline reading, with the URL it belongs to and its metadata |
 
 Clearing the app data (or uninstalling) wipes everything.
 
 ## What data leaves the device
 
 - **Article URLs** — the only data sent is the article URL you choose to open, sent to the selected mirror service to fetch the page. The mirror's own terms and privacy practices apply to that request. Freedium is independent and not affiliated with the mirrors.
-- **Optional links** — emailing feedback or opening the donation link shares data directly with those third parties under their own terms.
 - **Optional links** — emailing feedback or opening the donation link shares data directly with those third parties under their own terms.
 
 ## Analytics
@@ -34,6 +32,10 @@ Clearing the app data (or uninstalling) wipes everything.
 |---------|---------|------|
 | Mirror sources (`MirrorCatalog.defaults`) | Fetch article content for the URL you opened | On article open / retry |
 | Email / Buy Me a Coffee (links) | Feedback and optional donations | Only when you explicitly use them |
+
+## Links opened from other apps
+
+Freedium can register as a handler for `medium.com` links. When you choose it, the link is read on the device and the article URL is passed to the same mirror request the app would make for a pasted link. No link is logged, stored or forwarded anywhere else, and Android only offers Freedium in its chooser — it never claims ownership of the domain.
 
 ## How article content is handled
 

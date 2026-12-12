@@ -77,6 +77,25 @@ abstract final class AppTheme {
       dividerColor: rule,
       primaryColor: ink,
 
+      // Sheets and dialogs inherit the same paper, hairline and radius so a
+      // modal never arrives in Material's default purple-tinted surface.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: paper,
+        modalBackgroundColor: paper,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: rule,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: paper,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        titleTextStyle: serif(21, weight: FontWeight.w600),
+        contentTextStyle: sans(15).copyWith(color: muted, height: 1.5),
+      ),
+
       // Switches are the only controls that use the green accent as their
       // selected state, matching the tab indicator and the saved heart.
       switchTheme: SwitchThemeData(
@@ -129,4 +148,10 @@ abstract final class AppTheme {
 
   static Color accent(BuildContext context) =>
       Theme.of(context).colorScheme.tertiary;
+
+  /// The dim behind a modal sheet or dialog.
+  static Color scrim(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0x99000000)
+      : const Color(0x66000000);
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show TextEditingController;
 
 import '../../../core/controllers/app_controllers.dart';
 import '../models/favorite_article.dart';
@@ -25,8 +26,15 @@ final favoritesControllerProvider =
     );
 
 class FavoritesController extends Notifier<FavoritesState> {
+  /// The search field's text. Owned here so the clear control can empty both
+  /// the box and the filtered list from one place.
+  final searchController = TextEditingController();
+
   @override
-  FavoritesState build() => const FavoritesState();
+  FavoritesState build() {
+    ref.onDispose(searchController.dispose);
+    return const FavoritesState();
+  }
 
   /// URLs with a removal in flight, so a double tap cannot start two cascades.
   final Set<String> _removing = <String>{};
@@ -79,5 +87,10 @@ class FavoritesController extends Notifier<FavoritesState> {
 
   void onSearchChanged(String query) {
     state = state.copyWith(searchQuery: query);
+  }
+
+  void clearSearch() {
+    searchController.clear();
+    state = state.copyWith(searchQuery: '');
   }
 }

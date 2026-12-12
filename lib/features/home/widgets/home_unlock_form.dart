@@ -41,6 +41,10 @@ class HomeUnlockForm extends ConsumerWidget {
                   // URL becomes valid.
                   onChanged: controller.onUrlChanged,
                   onFieldSubmitted: (_) => controller.submit(),
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.go,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   style: Theme.of(context).textTheme.bodyLarge
                       ?.copyWith(color: ink),
                   decoration: InputDecoration(

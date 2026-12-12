@@ -168,32 +168,42 @@ class _SettingsRow extends StatelessWidget {
 
     return InkResponse(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(color: ink),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppTheme.muted(context)),
+                      title,
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(color: ink),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle!,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AppTheme.muted(context)),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            ?trailing,
-          ],
+              trailing ??
+                  (onTap == null
+                      ? const SizedBox.shrink()
+                      : Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                          color: AppTheme.muted(context),
+                        )),
+            ],
+          ),
         ),
       ),
     );

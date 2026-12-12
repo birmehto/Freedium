@@ -20,9 +20,18 @@ Future<T?> showReaderAppearanceSheet<T>(BuildContext context) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    // The sheet owns its own SafeArea below, and the modal route has to leave
+    // the status bar alone: on Android 15+ the sheet would otherwise paint
+    // under the navigation bar.
+    useSafeArea: true,
+    showDragHandle: true,
     backgroundColor: AppTheme.paper(context),
+    barrierColor: AppTheme.scrim(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.92,
     ),
     builder: (_) => _ReaderAppearanceSheet(systemDark: systemDark),
   );
@@ -46,178 +55,173 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
         settings.fontFamily == ReaderSettings.kDefaultFontFamily &&
         settings.fontSize == ReaderSettings.kDefaultFontSize;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        12,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+    return SafeArea(
+      top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: SizedBox(
-              width: 36,
-              height: 4,
-              child: ColoredBox(color: rule),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Reader Appearance',
-            style: GoogleFonts.sourceSerif4(
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-              color: ink,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // A miniature of the reader, repainted from the same palette the
-          // stylesheet uses, so every change is visible before it is applied.
-          AppAnimator.switcher(
-            // Font size is applied live; only theme and family swap the preview.
-            key: Object.hash(settings.themeMode, settings.fontFamily),
-            child: _ReaderPreview(settings: settings, systemDark: systemDark),
-          ),
-
-          const SizedBox(height: 28),
-          _ChoiceGroup(
-            title: 'Theme',
-            children: [
-              for (final mode in ReaderThemeMode.values)
-                _Choice(
-                  label: mode.label,
-                  selected: settings.themeMode == mode,
-                  leading: _ThemeSwatch(mode: mode, systemDark: systemDark),
-                  onTap: () =>
-                      controller.update(settings.copyWith(themeMode: mode)),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-          _ChoiceGroup(
-            title: 'Font family',
-            children: [
-              for (final family in const [
-                'System',
-                'Georgia',
-                'Inter',
-                'Merriweather',
-              ])
-                _Choice(
-                  label: family,
-                  selected: settings.fontFamily == family,
-                  onTap: () =>
-                      controller.update(settings.copyWith(fontFamily: family)),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'FONT SIZE',
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: muted, letterSpacing: 1.6),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${settings.fontSize.toStringAsFixed(0)} px',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: ink),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Text(
-                    'A',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: muted),
-                  ),
-                  Expanded(
-                    child: Slider(
-                      value: settings.fontSize,
-                      min: ReaderSettings.kMinFontSize,
-                      max: ReaderSettings.kMaxFontSize,
-                      divisions: ReaderSettings.kFontSizeDivisions,
-                      onChanged: (size) =>
-                          controller.update(settings.copyWith(fontSize: size)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Reader Appearance',
+                    style: GoogleFonts.sourceSerif4(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
                     ),
                   ),
-                  Text(
-                    'A',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(color: ink),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  tooltip: 'Close',
+                  icon: Icon(LucideIcons.x, size: 20, color: muted),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              // The sheet itself paints behind the navigation bar, so the
+              // scrollable has to carry that inset or its last control sits
+              // under the system buttons.
+              padding: EdgeInsets.fromLTRB(
+                24,
+                8,
+                24,
+                8 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // A miniature of the reader, repainted from the same palette
+                  // the stylesheet uses, so every change is visible before it is
+                  // applied.
+                  AppAnimator.switcher(
+                    // Font size is applied live; only theme and family swap the
+                    // preview.
+                    key: Object.hash(settings.themeMode, settings.fontFamily),
+                    child: _ReaderPreview(
+                      settings: settings,
+                      systemDark: systemDark,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  const _SectionLabel('Theme'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final mode in ReaderThemeMode.values)
+                        _ThemeChip(
+                          mode: mode,
+                          selected: settings.themeMode == mode,
+                          systemDark: systemDark,
+                          onTap: () => controller.update(
+                            settings.copyWith(themeMode: mode),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  const _SectionLabel('Typeface'),
+                  const SizedBox(height: 4),
+                  for (final family in _families) ...[
+                    _FontRow(
+                      family: family,
+                      selected: settings.fontFamily == family,
+                      onTap: () => controller.update(
+                        settings.copyWith(fontFamily: family),
+                      ),
+                    ),
+                    if (family != _families.last)
+                      Divider(height: 1, color: rule),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      const _SectionLabel('Text size'),
+                      const Spacer(),
+                      Text(
+                        '${settings.fontSize.toStringAsFixed(0)} px',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: ink),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _SizeControl(
+                    size: settings.fontSize,
+                    onChanged: (size) =>
+                        controller.update(settings.copyWith(fontSize: size)),
+                  ),
+                  const SizedBox(height: 20),
+                  Divider(height: 1, color: rule),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: isDefault
+                          ? null
+                          : () => controller.update(const ReaderSettings()),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      icon: const Icon(LucideIcons.rotateCcw, size: 18),
+                      label: const Text('Reset defaults'),
+                    ),
                   ),
                 ],
               ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-          Divider(height: 1, color: rule),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: isDefault
-                  ? null
-                  : () => controller.update(const ReaderSettings()),
-              icon: const Icon(LucideIcons.rotateCcw, size: 18),
-              label: const Text('Reset defaults'),
             ),
           ),
         ],
       ),
     );
   }
+
+  static const List<String> _families = [
+    'System',
+    'Georgia',
+    'Inter',
+    'Merriweather',
+  ];
 }
 
-class _ChoiceGroup extends StatelessWidget {
-  const _ChoiceGroup({required this.title, required this.children});
+/// A small uppercase heading, matching the labels used across Settings.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.title);
 
   final String title;
-  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: AppTheme.muted(context), letterSpacing: 1.6),
-        ),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: children),
-      ],
+    return Text(
+      title.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: AppTheme.muted(context), letterSpacing: 1.6),
     );
   }
 }
 
-class _Choice extends StatelessWidget {
-  const _Choice({
-    required this.label,
+/// One theme option: its palette as a swatch, its name, and a tick when chosen.
+class _ThemeChip extends StatelessWidget {
+  const _ThemeChip({
+    required this.mode,
     required this.selected,
+    required this.systemDark,
     required this.onTap,
-    this.leading,
   });
 
-  final String label;
+  final ReaderThemeMode mode;
   final bool selected;
+  final bool systemDark;
   final VoidCallback onTap;
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -225,26 +229,167 @@ class _Choice extends StatelessWidget {
     final muted = AppTheme.muted(context);
     final rule = AppTheme.rule(context);
 
-    return InkResponse(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          border: Border.all(color: selected ? ink : rule),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 8)],
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: selected ? ink : muted),
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkResponse(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              border: Border.all(color: selected ? ink : rule),
+              borderRadius: BorderRadius.circular(999),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ThemeSwatch(mode: mode, systemDark: systemDark),
+                const SizedBox(width: 9),
+                Text(
+                  mode.label,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: selected ? ink : muted),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Icon(LucideIcons.check, size: 14, color: ink),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// A font choice rendered in the font it selects, so the name is a preview.
+class _FontRow extends StatelessWidget {
+  const _FontRow({
+    required this.family,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String family;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppTheme.ink(context);
+    final muted = AppTheme.muted(context);
+
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkResponse(
+          onTap: onTap,
+          child: SizedBox(
+            height: 60,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    'Aa',
+                    style: TextStyle(
+                      fontFamily: _fontFamily(family),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? ink : muted,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    family,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: selected ? ink : muted,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(LucideIcons.check, size: 18, color: ink)
+                else
+                  const SizedBox(width: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String? _fontFamily(String family) => switch (family) {
+    'System' => null,
+    // Inter ships with the app; the rest resolve from the device, exactly as
+    // the reader's stylesheet asks for them.
+    'Inter' => GoogleFonts.inter().fontFamily,
+    _ => family,
+  };
+}
+
+/// Decrease / slider / increase, with the value shown in the section header.
+class _SizeControl extends StatelessWidget {
+  const _SizeControl({required this.size, required this.onChanged});
+
+  final double size;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppTheme.ink(context);
+    final muted = AppTheme.muted(context);
+
+    void step(double delta) => onChanged(
+      (size + delta).clamp(
+        ReaderSettings.kMinFontSize,
+        ReaderSettings.kMaxFontSize,
+      ),
+    );
+
+    return Row(
+      children: [
+        IconButton(
+          onPressed: size > ReaderSettings.kMinFontSize ? () => step(-1) : null,
+          tooltip: 'Smaller text',
+          icon: Text(
+            'A',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: size > ReaderSettings.kMinFontSize ? ink : muted,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Semantics(
+            label: 'Text size',
+            value: '${size.toStringAsFixed(0)} pixels',
+            child: Slider(
+              value: size,
+              min: ReaderSettings.kMinFontSize,
+              max: ReaderSettings.kMaxFontSize,
+              divisions: ReaderSettings.kFontSizeDivisions,
+              onChangeEnd: (_) => onChanged(size),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: size < ReaderSettings.kMaxFontSize ? () => step(1) : null,
+          tooltip: 'Larger text',
+          icon: Text(
+            'A',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: size < ReaderSettings.kMaxFontSize ? ink : muted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -385,11 +530,11 @@ class _ThemeSwatch extends StatelessWidget {
     final text = ReaderTheme.hexToColor(preview.text);
 
     return Container(
-      width: 14,
-      height: 14,
+      width: 16,
+      height: 16,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(color: text.withValues(alpha: 0.28)),
       ),
     );

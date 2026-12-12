@@ -59,20 +59,24 @@ class HomeController extends Notifier<HomeState> {
   HomeState build() {
     final share = ref.watch(shareIntentServiceProvider);
     final listener = share.incomingUrl;
+    final links = ref.watch(deepLinkServiceProvider).incomingUrl;
 
     urlController.addListener(_onUrlTextChanged);
     listener.addListener(_onShareChanged);
+    links.addListener(_onLinkChanged);
     ref.onDispose(() {
+      links.removeListener(_onLinkChanged);
       listener.removeListener(_onShareChanged);
       urlController.removeListener(_onUrlTextChanged);
       urlController.dispose();
       urlFocusNode.dispose();
     });
 
-    final pending = listener.value;
+    final pending = listener.value ?? links.value;
     if (pending != null) {
+      final fromLink = listener.value == null;
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openSharedUrl(pending),
+        (_) => _openIncomingUrl(pending, fromLink: fromLink),
       );
     }
 
@@ -94,7 +98,12 @@ class HomeController extends Notifier<HomeState> {
 
   void _onShareChanged() {
     final url = ref.read(shareIntentServiceProvider).incomingUrl.value;
-    if (url != null) _openSharedUrl(url);
+    if (url != null) _openIncomingUrl(url);
+  }
+
+  void _onLinkChanged() {
+    final url = ref.read(deepLinkServiceProvider).incomingUrl.value;
+    if (url != null) _openIncomingUrl(url, fromLink: true);
   }
 
   /// Clears any error, then flags the field once the user edits it again.
@@ -173,12 +182,16 @@ class HomeController extends Notifier<HomeState> {
     }
   }
 
-  /// A share is an explicit request to read the article: fill the field and open
-  /// it, clearing any error left over from earlier input.
-  void _openSharedUrl(String url) {
+  /// A share or a link tap is an explicit request to read the article: fill the
+  /// field and open it, clearing any error left over from earlier input.
+  void _openIncomingUrl(String url, {bool fromLink = false}) {
     state = state.copyWith(urlText: url, errorMessage: '');
     urlController.text = url;
-    ref.read(shareIntentServiceProvider).consume();
+    if (fromLink) {
+      ref.read(deepLinkServiceProvider).consume();
+    } else {
+      ref.read(shareIntentServiceProvider).consume();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => submit());
   }
 }

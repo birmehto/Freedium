@@ -26,6 +26,13 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- app_links reads incoming VIEW intents; Flutter's own deep link
+                 handler would otherwise consume them and drop them, because
+                 this app uses Navigator 1.0 rather than a Router. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -34,6 +41,17 @@
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <!-- Tapping a Medium story in a browser, chat or search result can
+                 land here instead of the paywall. autoVerify stays false: the
+                 app claims no ownership of medium.com, so Android offers
+                 Freedium in the chooser rather than opening it silently. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="medium.com"/>
+                <data android:scheme="https" android:host="*.medium.com"/>
             </intent-filter>
         </activity>
 

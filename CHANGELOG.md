@@ -4,6 +4,27 @@ All notable changes to Freedium are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-13
+
+### Added
+- **Open Medium links in Freedium.** `medium.com` links now register as a `VIEW` target, so a story tapped in a browser, chat or search result can open straight in the reader instead of the paywall.
+- **Reader Appearance sheet rebuilt**: drag handle and close control, a live palette preview, theme chips with swatches, typeface rows that render their own sample, and a −/slider/+ size control.
+- **Continuous integration** (`.github/workflows/ci.yml`): format check, analyzer, the full test suite with coverage, and a debug APK build, using the Flutter version pinned in `.flutter-version`.
+- Clear control in the library search, URL keyboard and go action on Home, and `Aa` samples in the typeface list.
+
+### Changed
+- **Edge-to-edge system bars**: transparent status and navigation bars with theme-aware icon brightness, and the three-button navigation scrim disabled, so no grey band sits under the tab bar on Android 15+.
+- Every screen and sheet now applies its safe-area insets; the appearance sheet no longer lets its last control sit under the navigation bar.
+- Touch targets: 56 dp settings rows, 48 dp dialog options, chevrons on every tappable row.
+- Snackbars are floating, rounded and inset from the system bars.
+- Reader chrome and the tab bar use minimum heights instead of fixed ones, so they grow with the system font size.
+
+### Fixed
+- The reader released its WebView when the page closed; before, a later theme or font change ran JavaScript against a disposed view.
+- A 4xx from a mirror (a story it never archived, or a bot check) no longer counts against that mirror's health; only transport errors and 5xx do.
+- The action strip no longer overflows at Android's largest text scale, and the reading estimate steps aside instead of colliding with the title.
+- `.gitignore` lost a rule that matched nothing (gitignore has no trailing comments), gained Play service-account and fastlane key patterns, and duplicates were removed.
+
 ## [1.3.2] - 2026-12-02
 
 ### Changed

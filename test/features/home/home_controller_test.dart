@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedium/core/network/article_url.dart';
 import 'package:freedium/core/providers/service_providers.dart';
 import 'package:freedium/core/services/clipboard_service.dart';
+import 'package:freedium/core/services/deep_link_service.dart';
 import 'package:freedium/core/services/share_intent_service.dart';
 import 'package:freedium/features/home/controllers/home_controller.dart';
 
@@ -41,6 +42,7 @@ void main() {
       overrides: [
         storageServiceProvider.overrideWithValue(services.storage),
         shareIntentServiceProvider.overrideWithValue(shareIntent),
+        deepLinkServiceProvider.overrideWithValue(DeepLinkService()),
         clipboardServiceProvider.overrideWithValue(clipboard),
         homeControllerProvider.overrideWith(TestHomeController.new),
       ],

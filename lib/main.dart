@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'core/providers/service_providers.dart';
 import 'core/services/clipboard_service.dart';
+import 'core/services/deep_link_service.dart';
 import 'core/services/share_intent_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_fonts.dart';
@@ -15,14 +17,19 @@ import 'core/utils/app_log.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppFonts.configure();
+  // Explicit rather than implied: the app draws behind the system bars on every
+  // supported Android version, not only the ones that force it.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // One long-lived instance per service. Providers would otherwise construct a
   // second database or a second share subscription on first watch.
   final StorageService storage;
   final ShareIntentService shareIntent;
+  final DeepLinkService deepLinks;
   try {
     storage = await StorageService().init();
     shareIntent = await ShareIntentService(storage.preferences).init();
+    deepLinks = await DeepLinkService().init();
   } catch (error, stackTrace) {
     // A corrupt or unreadable database must not leave the reader staring at a
     // blank screen with no explanation.
@@ -47,6 +54,7 @@ Future<void> main() async {
       overrides: [
         storageServiceProvider.overrideWithValue(storage),
         shareIntentServiceProvider.overrideWithValue(shareIntent),
+        deepLinkServiceProvider.overrideWithValue(deepLinks),
         clipboardServiceProvider.overrideWithValue(ClipboardService()),
       ],
       child: const Freedium(),

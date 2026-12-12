@@ -287,6 +287,32 @@ void main() {
       expect(find.byType(FavoriteTile), findsNWidgets(2));
     });
 
+    testWidgets('the clear control empties the search and restores the list', (
+      tester,
+    ) async {
+      await storage.library.addToFavorites(
+        article('https://medium.com/dart', title: 'Dart Tips'),
+      );
+      await storage.library.addToFavorites(
+        article('https://medium.com/flutter', title: 'Flutter Guide'),
+      );
+
+      await tester.pumpWidget(buildTestApp());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(EditableText), 'dart');
+      await tester.pumpAndSettle();
+      expect(find.text('Flutter Guide'), findsNothing);
+
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dart Tips'), findsOneWidget);
+      expect(find.text('Flutter Guide'), findsOneWidget);
+      expect(find.byTooltip('Clear search'), findsNothing);
+      expect(controller().searchController.text, isEmpty);
+    });
+
     testWidgets('search filters the visible tiles', (tester) async {
       await storage.library.addToFavorites(
         article('https://medium.com/dart', title: 'Dart Tips', author: 'Alice'),

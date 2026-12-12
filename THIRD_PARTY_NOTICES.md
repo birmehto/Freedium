@@ -24,6 +24,7 @@ license texts are registered at build time and shown in the app under
 | `url_launcher` | BSD-3-Clause | © 2013 The Flutter Authors |
 | `package_info_plus` | BSD-3-Clause | © 2017 The Chromium Authors |
 | `intl` | BSD-3-Clause | © 2013 The Dart project authors |
+| `app_links` | Apache-2.0 | © 2020 Lorenzo Pichilli and contributors |
 
 ## Fonts and icons
 

@@ -1,0 +1,5 @@
+Version 1.4.0 (build 420)
+
+- Open Medium links in Freedium from any browser, chat or app.
+- Redesigned reader appearance sheet; no grey bar under the tab bar.
+- Reader fixes: no leaked WebView, smarter mirror failover, large-text layout.

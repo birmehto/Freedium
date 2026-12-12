@@ -4,7 +4,7 @@
 
 **Read any Medium story — free, clean, and distraction-free.**
 
-[![Version](https://img.shields.io/badge/Release-v1.3.2-2E8B57?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
+[![Version](https://img.shields.io/badge/Release-v1.4.0-2E8B57?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Android-blue?style=flat-square)](https://github.com/birmehto/Freedium/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/birmehto/Freedium?style=flat-square)](https://github.com/birmehto/Freedium/stargazers)
@@ -42,6 +42,7 @@
 - **🖌️ Redesigned interface** — editorial masthead, Lucide icons, calmer spacing and one shared motion system.
 - **⚡ Lean release build** — minimized R8 rules keep the app small without breaking any plugin.
 - **⭐ Favorites** — a searchable on-device library of the stories you keep.
+- **🔗 Open links straight into the reader** — a Medium link tapped anywhere can open in Freedium instead of the paywall.
 - **📥 Offline reading** — favoriting a story keeps a copy for offline use; removing the favorite removes the copy.
 - **🎨 Make it yours** — System, Light, Dark, Sepia and OLED reader themes, plus font family and size.
 - **🔄 Reliable loading** — Freedium Mirror, Freedium Web, Freedium backup, Archive.ph and Archive.is, with automatic fallback.

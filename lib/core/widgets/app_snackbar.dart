@@ -14,7 +14,15 @@ class AppSnackbar {
         ? ScaffoldMessenger.maybeOf(context)
         : rootScaffoldMessengerKey.currentState;
     messenger?.showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        // Clear of the tab bar and of gesture navigation, which the app now
+        // draws behind.
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        duration: const Duration(seconds: 3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
     );
   }
 

@@ -76,7 +76,10 @@ class FavoritesPage extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextField(
+                        controller: controller.searchController,
                         onChanged: controller.onSearchChanged,
+                        textInputAction: TextInputAction.search,
+                        autocorrect: false,
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: ink),
                         decoration: InputDecoration(
@@ -91,6 +94,14 @@ class FavoritesPage extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    // Only present once there is something to clear, so the
+                    // field keeps its quiet single-rule look at rest.
+                    if (isSearching)
+                      IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: controller.clearSearch,
+                        icon: Icon(LucideIcons.x, size: 18, color: muted),
+                      ),
                   ],
                 ),
               ),

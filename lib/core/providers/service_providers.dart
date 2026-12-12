@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../network/article_resolver.dart';
 import '../services/clipboard_service.dart';
+import '../services/deep_link_service.dart';
 import '../services/share_intent_service.dart';
 import '../services/storage_service.dart';
 
@@ -12,6 +13,12 @@ import '../services/storage_service.dart';
 /// `main()` before `runApp`, then overridden into the ProviderScope.
 final storageServiceProvider = Provider<StorageService>((ref) {
   throw UnimplementedError('storageServiceProvider must be overridden');
+});
+
+/// Listens for Medium links opened from other apps. Also started during
+/// startup, so a link that launched the process is not missed.
+final deepLinkServiceProvider = Provider<DeepLinkService>((ref) {
+  throw UnimplementedError('deepLinkServiceProvider must be overridden');
 });
 
 /// Subscribes to Android share intents during startup for the same reason.

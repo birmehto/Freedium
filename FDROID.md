@@ -25,7 +25,7 @@ git push origin main v1.3.2
 git rev-parse v1.3.2^{commit}
 ```
 
-Make sure `pubspec.yaml` says `version: 1.3.2+410` and that the tag points at that
+Make sure `pubspec.yaml` says `version: 1.4.0+420` and that the tag points at that
 commit. Before tagging, verify the build locally:
 
 ```bash

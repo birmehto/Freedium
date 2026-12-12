@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:freedium/core/network/article_resolver.dart';
 import 'package:freedium/core/providers/service_providers.dart';
+import 'package:freedium/core/services/deep_link_service.dart';
 import 'package:freedium/core/services/share_intent_service.dart';
 import 'package:freedium/core/services/storage_service.dart';
 import 'package:freedium/core/storage/app_database.dart';
@@ -40,6 +41,7 @@ typedef TestServices = ({
   StorageService storage,
   ArticleResolver resolver,
   ShareIntentService shareIntent,
+  DeepLinkService deepLinks,
   ProviderContainer container,
 });
 
@@ -52,10 +54,12 @@ TestServices registerServices({Map<String, dynamic> seed = const {}}) {
   final storage = createTestStorage(seed: seed);
   final resolver = ArticleResolver();
   final shareIntent = ShareIntentService(storage.preferences);
+  final deepLinks = DeepLinkService();
   final container = ProviderContainer(
     overrides: [
       storageServiceProvider.overrideWithValue(storage),
       shareIntentServiceProvider.overrideWithValue(shareIntent),
+      deepLinkServiceProvider.overrideWithValue(deepLinks),
     ],
   );
 
@@ -63,6 +67,7 @@ TestServices registerServices({Map<String, dynamic> seed = const {}}) {
     storage: storage,
     resolver: resolver,
     shareIntent: shareIntent,
+    deepLinks: deepLinks,
     container: container,
   );
   _latest = services;

@@ -151,39 +151,42 @@ class _DialogOption extends StatelessWidget {
 
     return InkResponse(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(color: ink),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: muted),
+                      label,
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(color: ink),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: muted),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (selected)
-              Icon(
-                LucideIcons.check,
-                size: 18,
-                color: AppTheme.accent(context),
-              ),
-          ],
+              if (selected)
+                Icon(
+                  LucideIcons.check,
+                  size: 18,
+                  color: AppTheme.accent(context),
+                ),
+            ],
+          ),
         ),
       ),
     );

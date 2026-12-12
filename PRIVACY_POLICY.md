@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **App:** Freedium
-**Last updated:** October 20, 2026
+**Last updated:** December 13, 2026
 
 Freedium is built around a simple principle: **your reading stays on your device.** We do not collect, sell, or share your personal data.
 
@@ -26,7 +26,6 @@ Everything below is saved **only on your device** in the app's local SQLite data
 | Favorite articles (title, URL, author, domain) | So your favorites list is available without refetching |
 | Cached article metadata (title, author, publication, word count, reading time) | So a favorited article renders instantly when you reopen it |
 | Article text of the articles you favorite | So you can read them again without a connection (see below) |
-| How far you got through each article, and when | So the app can offer to continue where you stopped |
 | Theme, reader theme, font family, and font size preferences | To remember your reading setup |
 | Preferred mirror source and auto-fallback flag | So article loading behaves the way you configured it |
 | App version | Displayed in the Settings screen |
