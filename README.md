@@ -105,9 +105,9 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-366 tests at 74.4% line coverage. URL normalization, mirror failover, cache eviction, the Drift migration and every screen's widgets are covered; the one gap is `ArticleWebView`, whose callbacks only exist on a device, so verify reader changes by hand. CI runs all three commands on every push and pull request.
+376 tests at 75.1% line coverage. URL normalization, mirror failover, cache eviction, the Drift migration and every screen's widgets are covered; the one gap is `ArticleWebView`, whose callbacks only exist on a device, so verify reader changes by hand. CI runs all three commands on every push and pull request.
 
-**Layout.** `lib/core` holds the shared machinery — the `ArticleUrl` pipeline, the app-wide `ArticleResolver` that tracks mirror health, Drift storage behind a `KeyValueStore` seam, and the services for share intents, deep links and clipboard. `lib/features` holds the five screens, each with its own widgets and controller. Every entry point normalizes through one URL pipeline and every fetch goes through one resolver, so what one article learns about a mirror helps the next.
+**Layout.** `lib/core` is the bottom layer and never imports a screen: `models/` for the shared types, `reader/` for settings, palette, stylesheet and the injected scripts, `network/` for URL rules and mirror resolution, `storage/` behind a `KeyValueStore` seam, `services/` for share intents, deep links and clipboard. `lib/features` holds the five screens, each cut the same way (`controllers/`, `views/`, `widgets/`). Tests mirror `lib/` file for file. Every entry point normalizes through one URL pipeline and every fetch goes through one resolver, so what one article learns about a mirror helps the next.
 
 ## Contributing
 

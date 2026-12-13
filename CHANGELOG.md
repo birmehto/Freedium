@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Open Medium links in Freedium.** `medium.com` links now register as a `VIEW` target, so a story tapped in a browser, chat or search result can open straight in the reader instead of the paywall.
-- **Reader Appearance sheet rebuilt**: drag handle and close control, a live palette preview, theme chips with swatches, typeface rows that render their own sample, and a −/slider/+ size control.
+- **Reader Appearance sheet rebuilt**: drag handle and close control, a live palette preview, theme chips with swatches, typeface rows whose `Aa` sample is painted on the reader's own paper and ink, and a −/slider/+ size control.
 - **Continuous integration** (`.github/workflows/ci.yml`): format check, analyzer, the full test suite with coverage, and a debug APK build, using the Flutter version pinned in `.flutter-version`.
 - Clear control in the library search, URL keyboard and go action on Home, and `Aa` samples in the typeface list.
 
@@ -18,11 +18,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Touch targets: 56 dp settings rows, 48 dp dialog options, chevrons on every tappable row.
 - Snackbars are floating, rounded and inset from the system bars.
 - Reader chrome and the tab bar use minimum heights instead of fixed ones, so they grow with the system font size.
+- **Readable style application**: the reader stylesheet now lives in one `<style>` element that is updated in place, so an unchanged sheet is never re-parsed on page load or settings change; the injector reports whether it applied, so a document without a root is retried once instead of failing silently.
+- **Project structure**: the shared models and the whole reader pipeline moved to `lib/core/models/` and `lib/core/reader/`, so `lib/core` no longer imports a screen; tests now mirror `lib/` file for file.
 
 ### Fixed
 - The reader released its WebView when the page closed; before, a later theme or font change ran JavaScript against a disposed view.
 - A 4xx from a mirror (a story it never archived, or a bot check) no longer counts against that mirror's health; only transport errors and 5xx do.
 - The action strip no longer overflows at Android's largest text scale, and the reading estimate steps aside instead of colliding with the title.
+- **Titles no longer carry the mirror suffix.** Mirrors return "Story - Freedium" as the page title, so a saved story showed that suffix in the share sheet and in the library's remove dialog. The extractor strips it, and stored favorites are cleaned when read.
+- **The text-size slider no longer resized the app.** The appearance sheet's preview was drawn at the chosen size and multiplied by the OS font scale, so dragging the slider grew the sheet's own text while the article — a WebView that ignores that scale — was the only thing it was meant to change. The preview is now a fixed 16 px miniature and only the value label moves.
 - `.gitignore` lost a rule that matched nothing (gitignore has no trailing comments), gained Play service-account and fastlane key patterns, and duplicates were removed.
 
 ## [1.3.2] - 2026-12-02

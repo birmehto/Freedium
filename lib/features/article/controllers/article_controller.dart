@@ -8,18 +8,28 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/constants/reader_theme.dart';
 import '../../../core/controllers/app_controllers.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/article_meta.dart';
+import '../../../core/models/favorite_article.dart';
 import '../../../core/network/article_url.dart';
 import '../../../core/providers/service_providers.dart';
+import '../../../core/reader/models/reader_settings.dart';
+import '../../../core/reader/reader_theme.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/utils/app_log.dart';
 import '../../../core/widgets/app_snackbar.dart';
-import '../../favorites/models/favorite_article.dart';
-import '../../settings/models/reader_settings.dart';
-import '../models/article_meta.dart';
 import '../models/article_request.dart';
+
+/// How many times a stylesheet injection is attempted before it is reported.
+const int _cssInjectionAttempts = 2;
+
+/// How long the reader waits for a document root before retrying.
+const Duration _cssRetryDelay = Duration(milliseconds: 150);
+
+/// The status string [ReaderTheme.injectCssScript] returns when the document
+/// has no root yet.
+const String _cssRetryStatus = 'retry';
 
 /// Everything the reader screen displays about one article.
 class ArticleState {
@@ -405,14 +415,49 @@ class ArticleController extends Notifier<ArticleState> {
       settings: readerSettings,
       systemDark: isDarkMode,
     );
+
+    // The document can still be without a root when a page finishes early, so
+    // one retry covers the race. Anything else is reported rather than retried
+    // in a loop.
+    for (var attempt = 0; attempt < _cssInjectionAttempts; attempt++) {
+      final status = await _applyCss(controller, css);
+      if (status != _cssRetryStatus) return;
+      if (attempt == _cssInjectionAttempts - 1) break;
+
+      await Future<void>.delayed(_cssRetryDelay);
+      if (_disposed || !identical(webViewController, controller)) return;
+    }
+
+    appLog(
+      'The document had no root to inject the stylesheet into',
+      name: 'Reader',
+      level: LogLevel.warning,
+    );
+  }
+
+  /// Runs the injector and normalises what it reported.
+  Future<String> _applyCss(WebViewController controller, String css) async {
     try {
-      await controller.runJavaScript(ReaderTheme.injectCssScript(css));
+      final result = await controller.runJavaScriptReturningResult(
+        ReaderTheme.injectCssScript(css),
+      );
+      // Android answers with the raw string, iOS with a JavaScript-encoded one.
+      final status = result.toString().replaceAll('"', '').trim();
+      if (status == 'error') {
+        appLog(
+          'The document refused the reader stylesheet',
+          name: 'Reader',
+          level: LogLevel.warning,
+        );
+      }
+      return status;
     } catch (error) {
       appLog(
         'Could not inject CSS: $error',
         name: 'Reader',
         level: LogLevel.warning,
       );
+      return 'error';
     }
   }
 

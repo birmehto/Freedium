@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/core/constants/reader_theme.dart';
+import 'package:freedium/core/reader/reader_theme.dart';
 import 'package:freedium/core/services/storage_service.dart';
 import 'package:freedium/core/storage/article_cache_store.dart';
 import 'package:freedium/features/article/controllers/article_controller.dart';

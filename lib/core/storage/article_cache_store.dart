@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
-import '../../features/article/models/article_meta.dart';
+import '../models/article_meta.dart';
 import '../utils/app_log.dart';
 import 'app_database.dart';
 

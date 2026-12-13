@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedium/core/controllers/app_controllers.dart';
 import 'package:freedium/core/controllers/app_shell_controller.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
 import 'package:freedium/core/services/storage_service.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
 
 import '../../helpers/test_env.dart';
 

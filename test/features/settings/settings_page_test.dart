@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
 import 'package:freedium/core/storage/preferences_store.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
 import 'package:freedium/features/settings/views/settings_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -155,5 +155,31 @@ void main() {
     expect(find.text('Support Freedium'), findsOneWidget);
     expect(find.text('Licenses & Credits'), findsOneWidget);
     expect(find.text('Rate us'), findsNothing);
+  });
+
+  testWidgets('the preview sample does not grow with the text size setting', (
+    tester,
+  ) async {
+    // The slider changes the article; it must not resize this sheet. Only the
+    // value label follows it.
+    for (final size in [12.0, 28.0]) {
+      services = registerServices();
+      seedReaderSettings(services.storage, ReaderSettings(fontSize: size));
+      await tester.pumpWidget(wrapTestApp(child: const SettingsPage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reader Appearance'));
+      await tester.pumpAndSettle();
+
+      final sample = tester.widget<Text>(
+        find.text('The shape of readable text'),
+      );
+      expect(sample.style?.fontSize, 16);
+      expect(find.text('${size.toStringAsFixed(0)} px'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
   });
 }

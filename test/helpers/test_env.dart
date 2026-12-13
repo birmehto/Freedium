@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:freedium/core/network/article_resolver.dart';
 import 'package:freedium/core/providers/service_providers.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
 import 'package:freedium/core/services/deep_link_service.dart';
 import 'package:freedium/core/services/share_intent_service.dart';
 import 'package:freedium/core/services/storage_service.dart';
 import 'package:freedium/core/storage/app_database.dart';
 import 'package:freedium/core/storage/key_value_store.dart';
 import 'package:freedium/core/theme/app_theme.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Builds a [StorageService] backed by an in-memory key-value store.

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart' show WidgetsBinding, Brightness;
 
-import '../../features/settings/models/reader_settings.dart';
+import '../reader/models/reader_settings.dart';
 import 'key_value_store.dart';
 
 /// Device-level preferences: theme, reader typography and mirror options.

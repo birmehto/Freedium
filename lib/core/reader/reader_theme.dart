@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:ui';
 
-import '../../features/settings/models/reader_settings.dart';
-import '../../features/settings/models/reader_theme_mode.dart';
+import 'models/reader_settings.dart';
+import 'models/reader_theme_mode.dart';
 
 /// Builds the stylesheet and helper scripts injected into the reader WebView.
 ///
@@ -654,6 +654,13 @@ $hostModeSyncJs
     'meta[name="title"]'
   ]) || document.title || '';
 
+  /*
+   * The mirror wraps the publisher's title in its own document title
+   * ("Story - Freedium"), so a fallback to document.title would show that
+   * suffix in the library and in the delete dialog.
+   */
+  title = (title || '').replace(/\s*[|\u2013\u2014-]\s*Freedium(\s+Web)?\s*$/i, '').trim();
+
   var author = pick([
     'meta[name="author"]',
     'meta[name="twitter:creator"]',
@@ -749,15 +756,19 @@ $hostModeSyncJs
   // CSS
   // ---------------------------------------------------------------------------
 
-  /// Replaces the reader stylesheet in the loaded document.
+  /// Applies the reader stylesheet to the loaded document.
   ///
-  /// Also removes the [earlyStyleInjector] stylesheet. Without that cleanup the
-  /// document would permanently hold two identical copies of the stylesheet,
-  /// and re-injecting on every settings change would keep adding work for the
-  /// style engine.
+  /// The sheet is written into one `<style>` element that is created the first
+  /// time and then updated in place. This script runs on every page-finished
+  /// callback and on every settings change, so an unchanged stylesheet is left
+  /// untouched and the style engine never re-parses it for nothing. The early
+  /// flash-prevention sheet is removed once the real one is in place, so the
+  /// document never holds two copies.
   ///
-  /// Runs [hostModeSyncJs] afterwards, so a theme change re-claims the host's
-  /// dark-mode switch and re-measures code colors against the new palette.
+  /// The script reports what happened rather than swallowing it: `'ok'` when
+  /// the sheet is current, `'retry'` when the document has no root yet (the
+  /// reader tries again), `'error'` when the document refused the write (the
+  /// reader logs it).
   ///
   /// [css] is JSON-encoded rather than interpolated into a template literal, so
   /// a backtick, `${…}` or a line separator in the generated stylesheet can
@@ -765,24 +776,35 @@ $hostModeSyncJs
   static String injectCssScript(String css) {
     return '''
 (function() {
+  var status = 'ok';
   try {
-    var early = document.getElementById(${jsonEncode(_earlyCssId)});
-    if (early) early.remove();
+    var root = document.head || document.documentElement;
+    if (!root) {
+      status = 'retry';
+    } else {
+      var early = document.getElementById(${jsonEncode(_earlyCssId)});
+      if (early) early.remove();
 
-    var previous = document.getElementById(${jsonEncode(customCssId)});
-    if (previous) previous.remove();
+      var style = document.getElementById(${jsonEncode(customCssId)});
+      if (!style) {
+        style = document.createElement('style');
+        style.id = ${jsonEncode(customCssId)};
+        root.appendChild(style);
+      }
 
-    var style = document.createElement('style');
-    style.id = ${jsonEncode(customCssId)};
-    style.textContent = ${jsonEncode(css)};
+      var nextCss = ${jsonEncode(css)};
+      if (style.textContent !== nextCss) {
+        style.textContent = nextCss;
 
-    (document.head || document.documentElement).appendChild(style);
-
-    // Force a layout recalculation to ensure scroll settings take effect
-    // on first load. Without this, the WebView may not recognize the new
-    // overflow/height settings until a refresh forces a re-layout.
-    void document.body.offsetHeight;
-  } catch (e) {}
+        // Force a layout recalculation so the new overflow and height rules
+        // take effect on first load; the WebView otherwise keeps the previous
+        // metrics until something else dirties the tree.
+        if (document.body) void document.body.offsetHeight;
+      }
+    }
+  } catch (e) {
+    status = 'error';
+  }
 
   // Host pages such as Medium cancel touchmove to drive their own gestures,
   // which also cancels the WebView's native scroll. A capture-phase listener
@@ -794,8 +816,11 @@ $hostModeSyncJs
       event.stopImmediatePropagation();
     }, { capture: true, passive: true });
   }
-})();
+
 $hostModeSyncJs
+
+  return status;
+})();
 ''';
   }
 

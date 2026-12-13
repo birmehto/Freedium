@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:freedium/core/models/article_meta.dart';
 import 'package:freedium/core/storage/app_database.dart';
 import 'package:freedium/core/storage/article_cache_store.dart';
-import 'package:freedium/features/article/models/article_meta.dart';
 
 /// Covers the offline article cache against a real (in-memory) database.
 ///

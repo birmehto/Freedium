@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/features/article/models/article_meta.dart';
+import 'package:freedium/core/models/article_meta.dart';
 
 void main() {
   group('ArticleMeta', () {
@@ -17,6 +17,28 @@ void main() {
       expect(meta.publishedAt, isNotNull);
       expect(meta.wordCount, 1600);
       expect(meta.readingTimeMinutes, 8);
+    });
+
+    test('drops the mirror suffix from an extracted title', () {
+      const suffixes = [
+        'Story - Freedium',
+        'Story | Freedium',
+        'Story — Freedium',
+        'Story – Freedium Web',
+      ];
+      for (final raw in suffixes) {
+        expect(ArticleMeta.cleanTitle(raw), 'Story');
+        expect(ArticleMeta.fromJson({'title': raw}).title, 'Story');
+      }
+    });
+
+    test('keeps a title that only looks like a suffix', () {
+      expect(ArticleMeta.cleanTitle('Freedium'), 'Freedium');
+      expect(
+        ArticleMeta.cleanTitle('Why I left Freedium for good'),
+        'Why I left Freedium for good',
+      );
+      expect(ArticleMeta.cleanTitle('  Spaced  '), 'Spaced');
     });
 
     test('fromJson tolerates null or partial maps', () {

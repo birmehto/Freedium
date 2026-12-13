@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:freedium/core/models/article_meta.dart';
+import 'package:freedium/core/models/favorite_article.dart';
 import 'package:freedium/core/storage/key_value_store.dart';
 import 'package:freedium/core/storage/library_store.dart';
-import 'package:freedium/features/article/models/article_meta.dart';
-import 'package:freedium/features/favorites/models/favorite_article.dart';
 
 FavoriteArticle article(String url, {String title = 'Title'}) =>
     FavoriteArticle(title: title, url: url, visitedAt: DateTime.utc(2026));

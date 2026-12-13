@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
-import 'package:freedium/features/settings/models/reader_theme_mode.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
+import 'package:freedium/core/reader/models/reader_theme_mode.dart';
 
 void main() {
   group('ReaderSettings', () {

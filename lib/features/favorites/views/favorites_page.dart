@@ -8,12 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/animation/app_animator.dart';
 import '../../../core/controllers/app_controllers.dart';
 import '../../../core/controllers/app_shell_controller.dart';
+import '../../../core/models/favorite_article.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../article/models/article_request.dart';
 import '../../article/views/article_page.dart';
 import '../controllers/favorites_controller.dart';
-import '../models/favorite_article.dart';
 import '../widgets/delete_favorite_dialog.dart';
 import '../widgets/favorite_tile.dart';
 

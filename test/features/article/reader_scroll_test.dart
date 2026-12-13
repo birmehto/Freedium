@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/core/constants/reader_theme.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
+import 'package:freedium/core/reader/reader_theme.dart';
 
 /// The reader loads the publisher's real page, whose shell pins `html`/`body`
 /// to the height of the viewport and hides the overflow, then scrolls an inner

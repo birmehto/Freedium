@@ -3,8 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/models/favorite_article.dart';
 import '../../../core/theme/app_theme.dart';
-import '../models/favorite_article.dart';
 
 /// A saved article row: a serif title over a single quiet metadata line.
 ///

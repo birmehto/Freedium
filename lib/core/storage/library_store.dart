@@ -1,5 +1,5 @@
-import '../../features/article/models/article_meta.dart';
-import '../../features/favorites/models/favorite_article.dart';
+import '../models/article_meta.dart';
+import '../models/favorite_article.dart';
 import 'key_value_store.dart';
 
 /// Reading data owned by the user: the favorites list and cached article

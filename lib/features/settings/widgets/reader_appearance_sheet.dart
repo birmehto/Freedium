@@ -4,11 +4,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/animation/app_animator.dart';
-import '../../../core/constants/reader_theme.dart';
 import '../../../core/controllers/app_controllers.dart';
+import '../../../core/reader/models/reader_settings.dart';
+import '../../../core/reader/models/reader_theme_mode.dart';
+import '../../../core/reader/reader_theme.dart';
 import '../../../core/theme/app_theme.dart';
-import '../models/reader_settings.dart';
-import '../models/reader_theme_mode.dart';
+
+/// Sample size of the miniature reader, in logical pixels.
+const _kPreviewFontSize = 16.0;
 
 /// Opens the one appearance editor shared by Settings and the reader.
 ///
@@ -50,6 +53,12 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
     final muted = AppTheme.muted(context);
     final rule = AppTheme.rule(context);
 
+    // The typeface rows show their sample against the reader's own palette, so
+    // the glyph a reader judges is the one the article will paint.
+    final preview = ReaderTheme.previewColors(settings, systemDark: systemDark);
+    final previewBackground = ReaderTheme.hexToColor(preview.background);
+    final previewText = ReaderTheme.hexToColor(preview.text);
+
     final isDefault =
         settings.themeMode == ReaderThemeMode.system &&
         settings.fontFamily == ReaderSettings.kDefaultFontFamily &&
@@ -64,6 +73,10 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 12, 0),
             child: Row(
+              // The title wraps to two lines at large system text; keeping the
+              // row top-aligned leaves the close control beside the first line
+              // instead of floating halfway down the block.
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
@@ -134,6 +147,8 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
                     _FontRow(
                       family: family,
                       selected: settings.fontFamily == family,
+                      previewBackground: previewBackground,
+                      previewText: previewText,
                       onTap: () => controller.update(
                         settings.copyWith(fontFamily: family),
                       ),
@@ -163,7 +178,7 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
                   Divider(height: 1, color: rule),
                   const SizedBox(height: 4),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: isDefault
                           ? null
@@ -270,11 +285,18 @@ class _FontRow extends StatelessWidget {
   const _FontRow({
     required this.family,
     required this.selected,
+    required this.previewBackground,
+    required this.previewText,
     required this.onTap,
   });
 
   final String family;
   final bool selected;
+
+  /// The reader's own paper and ink, so the sample reads exactly as the
+  /// article will.
+  final Color previewBackground;
+  final Color previewText;
   final VoidCallback onTap;
 
   @override
@@ -292,18 +314,31 @@ class _FontRow extends StatelessWidget {
             height: 60,
             child: Row(
               children: [
-                SizedBox(
+                Container(
                   width: 44,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: previewBackground,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: selected
+                          ? previewText.withValues(alpha: 0.55)
+                          : ink.withValues(alpha: 0.12),
+                    ),
+                  ),
                   child: Text(
                     'Aa',
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontFamily: _fontFamily(family),
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.w600,
-                      color: selected ? ink : muted,
+                      color: previewText,
                     ),
                   ),
                 ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     family,
@@ -409,96 +444,105 @@ class _ReaderPreview extends StatelessWidget {
     final secondary = ReaderTheme.hexToColor(preview.secondaryText);
     final link = ReaderTheme.hexToColor(preview.link);
     final fontFamily = settings.isSystemFont ? null : settings.fontFamily;
-    final size = settings.fontSize;
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: ReaderTheme.hexToColor(preview.background),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: text.withValues(alpha: 0.12)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Aa',
-                  style: TextStyle(
-                    color: text,
-                    fontFamily: fontFamily,
-                    fontSize: size * 1.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: text.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    _resolvedModeLabel,
+    // The sample is drawn at a fixed size, not at `settings.fontSize`: this
+    // sheet is app UI, and dragging the slider must not resize it. The slider's
+    // own label reports the value, and the article behind the sheet — a WebView
+    // that never sees Flutter's text scale — is where the size is actually
+    // visible. `withNoTextScaling` below keeps the OS font setting from
+    // inflating the sample either, so it stays a truthful miniature.
+    const size = _kPreviewFontSize;
+
+    return MediaQuery.withNoTextScaling(
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: ReaderTheme.hexToColor(preview.background),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: text.withValues(alpha: 0.12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Aa',
                     style: TextStyle(
                       color: text,
-                      fontSize: 12,
+                      fontFamily: fontFamily,
+                      fontSize: size * 1.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: text.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _resolvedModeLabel,
+                      style: TextStyle(
+                        color: text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'The shape of readable text',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: text,
+                  fontFamily: fontFamily,
+                  fontSize: size,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Good reading keeps its rhythm in any light — '
+                'a comfortable line, the same words, a calmer surface.',
+                style: TextStyle(
+                  color: secondary,
+                  fontFamily: fontFamily,
+                  fontSize: size,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text(
+                    'Read the full story',
+                    style: TextStyle(
+                      color: link,
+                      fontFamily: fontFamily,
+                      fontSize: size * 0.9,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'The shape of readable text',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: text,
-                fontFamily: fontFamily,
-                fontSize: size,
-                fontWeight: FontWeight.w600,
-                height: 1.2,
+                  const SizedBox(width: 4),
+                  Icon(LucideIcons.arrowRight, size: 16, color: link),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Good reading keeps its rhythm in any light — '
-              'a comfortable line, the same words, a calmer surface.',
-              style: TextStyle(
-                color: secondary,
-                fontFamily: fontFamily,
-                fontSize: size,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  'Read the full story',
-                  style: TextStyle(
-                    color: link,
-                    fontFamily: fontFamily,
-                    fontSize: size * 0.9,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(LucideIcons.arrowRight, size: 16, color: link),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

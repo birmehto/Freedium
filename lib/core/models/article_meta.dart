@@ -11,13 +11,27 @@ class ArticleMeta {
   factory ArticleMeta.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const ArticleMeta(title: '');
     return ArticleMeta(
-      title: json['title'] as String? ?? '',
+      title: cleanTitle(json['title'] as String? ?? ''),
       author: json['author'] as String?,
       publication: json['publication'] as String?,
       publishedAt: DateTime.tryParse(json['publishedAt'] as String? ?? ''),
       wordCount: (json['wordCount'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// Strips the mirror's own site suffix from a page title.
+  ///
+  /// Mirrors return "Story - Freedium" in the document title, and a favorite
+  /// saved before the extractor learned to drop it still carries it.
+  static String cleanTitle(String title) => title
+      .replaceAll(
+        RegExp(
+          r'\s*[|\u2013\u2014-]\s*Freedium(\s+Web)?\s*$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .trim();
 
   final String title;
   final String? author;

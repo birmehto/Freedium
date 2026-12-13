@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show WidgetsBinding, WidgetsBindingObserver;
 
-import '../../features/favorites/models/favorite_article.dart';
-import '../../features/settings/models/reader_settings.dart';
+import '../models/favorite_article.dart';
 import '../providers/service_providers.dart';
+import '../reader/models/reader_settings.dart';
 import '../storage/preferences_store.dart';
 
 /// App-wide theme state, resolved from the saved preference and the platform.

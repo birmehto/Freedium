@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show TextEditingController;
 
 import '../../../core/controllers/app_controllers.dart';
-import '../models/favorite_article.dart';
+import '../../../core/models/favorite_article.dart';
 
 class FavoritesState {
   const FavoritesState({this.searchQuery = '', this.dismissEpoch = 0});

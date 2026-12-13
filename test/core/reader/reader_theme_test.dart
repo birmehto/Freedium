@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/core/constants/reader_theme.dart';
-import 'package:freedium/features/settings/models/reader_settings.dart';
-import 'package:freedium/features/settings/models/reader_theme_mode.dart';
+import 'package:freedium/core/reader/models/reader_settings.dart';
+import 'package:freedium/core/reader/models/reader_theme_mode.dart';
+import 'package:freedium/core/reader/reader_theme.dart';
 
 String _css({
   ReaderThemeMode mode = ReaderThemeMode.system,
@@ -142,7 +142,7 @@ void main() {
     test('embeds the stylesheet as a JSON string, not raw text', () {
       final script = ReaderTheme.injectCssScript('body { color: red }');
 
-      expect(script, contains('style.textContent = "body { color: red }";'));
+      expect(script, contains('var nextCss = "body { color: red }";'));
       expect(script, contains(ReaderTheme.customCssId));
     });
 
@@ -152,7 +152,7 @@ void main() {
 
       // The payload must survive encoding as a JavaScript string literal and
       // decode back to exactly the original stylesheet.
-      final literal = RegExp(r'style\.textContent = (.*);')
+      final literal = RegExp('var nextCss = (.*);')
           .firstMatch(script)!
           .group(1)!;
 
@@ -165,10 +165,33 @@ void main() {
       expect(ReaderTheme.injectCssScript('a{}'), contains('early-flash'));
     });
 
-    test('replaces any previous injected stylesheet', () {
+    test('updates the existing stylesheet instead of replacing it', () {
       final script = ReaderTheme.injectCssScript('a{}');
+
+      // Reusing the node keeps the sheet's place in the cascade and spares the
+      // engine a second parse of a multi-kilobyte stylesheet.
       expect(script, contains('custom-reader-style'));
-      expect(script, contains('previous.remove()'));
+      expect(
+        script,
+        contains('document.getElementById("custom-reader-style")'),
+      );
+      expect(script, isNot(contains('previous.remove()')));
+    });
+
+    test('leaves an unchanged stylesheet alone', () {
+      // This script runs on every page-finished callback and every settings
+      // change; re-parsing identical CSS is the thing to avoid.
+      final script = ReaderTheme.injectCssScript('a{}');
+
+      expect(script, contains('if (style.textContent !== nextCss)'));
+    });
+
+    test('reports whether it applied the sheet or needs another try', () {
+      final script = ReaderTheme.injectCssScript('a{}');
+
+      expect(script, contains("status = 'retry';"));
+      expect(script, contains("status = 'error';"));
+      expect(script, contains('return status;'));
     });
 
     test('blocks host touchmove handlers that cancel native scrolling', () {
@@ -177,6 +200,17 @@ void main() {
       expect(script, contains('__freediumTouchScroll'));
       expect(script, contains('stopImmediatePropagation'));
       expect(script, contains('capture: true'));
+    });
+  });
+
+  group('metadata script', () {
+    test('strips the mirror suffix from the document title', () {
+      // A mirror's own <title> ends in " - Freedium"; falling back to it would
+      // leak that suffix into the library and the delete dialog.
+      const script = ReaderTheme.extractMetaJs;
+
+      expect(script, contains(r'[|\u2013\u2014-]'));
+      expect(script, contains('Freedium'));
     });
   });
 

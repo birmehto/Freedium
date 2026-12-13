@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:freedium/core/models/article_meta.dart';
+import 'package:freedium/core/models/favorite_article.dart';
 import 'package:freedium/core/navigation/app_navigation.dart';
 import 'package:freedium/core/services/storage_service.dart';
 import 'package:freedium/core/theme/app_theme.dart';
 import 'package:freedium/features/article/controllers/article_controller.dart';
-import 'package:freedium/features/article/models/article_meta.dart';
 import 'package:freedium/features/article/models/article_request.dart';
 import 'package:freedium/features/article/views/article_page.dart';
 import 'package:freedium/features/favorites/controllers/favorites_controller.dart';
-import 'package:freedium/features/favorites/models/favorite_article.dart';
 import 'package:freedium/features/favorites/views/favorites_page.dart';
 import 'package:freedium/features/favorites/widgets/favorite_tile.dart';
 import 'package:material_ui/material_ui.dart';

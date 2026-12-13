@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freedium/features/favorites/models/favorite_article.dart';
+import 'package:freedium/core/models/favorite_article.dart';
 import 'package:freedium/features/favorites/widgets/favorite_tile.dart';
 import 'package:material_ui/material_ui.dart';
 

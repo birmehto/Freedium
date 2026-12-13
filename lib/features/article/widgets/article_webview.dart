@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../../core/constants/reader_theme.dart';
+import '../../../core/reader/reader_theme.dart';
 import '../../../core/utils/app_log.dart';
 import '../controllers/article_controller.dart';
 
