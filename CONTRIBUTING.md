@@ -23,6 +23,7 @@ flutter run          # Android or Linux target
    dart format --set-exit-if-changed lib test
    flutter analyze
    flutter test
+   ./scripts/check_foss.sh
    ```
 4. Commit with a concise, conventional message (e.g. `feat(reader): add sepia theme`).
 5. Open a pull request against `main` and explain in the description **what** you changed and **why** — reference any related issue (e.g. `Closes #12`).
@@ -42,6 +43,7 @@ The app is **Riverpod**-based and layered so that shared machinery never depends
 - **State in controllers, not widgets.** Views are thin `ConsumerWidget`s that read a `NotifierProvider`; anything longer than a build method belongs in `controllers/`.
 - **Keep business logic testable** — inject dependencies via constructors, avoid globals in hot paths.
 - **Add tests** for new models, URL/store logic, and important widget flows. Run them with `flutter test`.
+- **No proprietary dependencies.** The app ships as a FOSS build with no Play services, Firebase, ad or analytics SDK; `scripts/check_foss.sh` fails the build if one appears, and it runs in CI and before every release upload.
 - **Match existing code style** — single quotes, trailing commas, the in-repo `material_ui` widgets, Lucide icons for chrome, `GoogleFonts.sourceSerif4` for editorial headings, and the shared `App*` widgets (`AppSnackbar`, `AppAnimator`, `AppTheme`) instead of ad-hoc equivalents.
 - **Accessibility** — don't rely on icons alone; provide tooltips / semantic labels.
 - **Privacy** — never log or transmit article URLs or user data beyond what is needed; nothing is ever sent to external telemetry, and the app ships no ad or analytics SDKs.
