@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Check the FOSS build stays free of proprietary SDKs
+        run: ./scripts/check_foss.sh
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 

@@ -94,6 +94,10 @@ cp "$BUILD_WORKSPACE/build/app/outputs/flutter-apk/app-x86_64-release.apk" \
 echo "==> APKs prepared:"
 ls -lh "$DIST_DIR"
 
+# The dependency graph can be clean while a transitive SDK is not, so the built
+# universal APK is checked as well before anything is uploaded.
+"$REPO_ROOT/scripts/check_foss.sh" "$DIST_DIR/Freedium-$VERSION_TAG-universal.apk"
+
 # ── Publish to GitHub ───────────────────────────────────────────────────────
 if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
   echo "==> Uploading APKs to existing release '$VERSION_TAG'"

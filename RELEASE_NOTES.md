@@ -19,3 +19,8 @@
 
 - **Google Play:** Install and receive automatic updates from [Google Play](https://play.google.com/store/apps/details?id=com.bir.freedium).
 - **Direct APK:** Download `Freedium-v1.4.0-universal.apk` (or your device's architecture APK such as `arm64-v8a`) directly from the release assets below.
+- **F-Droid:** Freedium is built from source by F-Droid, which signs its own copy — install through F-Droid rather than replacing it with an APK from here.
+
+## 🧩 About these builds
+
+Every APK attached to this release is a FOSS build: no Google Play services, no Firebase, no ad or attribution SDK, no analytics or crash reporting. The dependency graph is checked by `scripts/check_foss.sh` in CI and again against the built APK before upload. Libraries, fonts and licences are listed in `THIRD_PARTY_NOTICES.md`.
