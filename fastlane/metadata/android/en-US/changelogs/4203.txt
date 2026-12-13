@@ -1,5 +1,9 @@
-Version 1.4.0 (build 420)
+Version 1.4.0
 
-- Open Medium links in Freedium from any browser, chat or app.
-- Redesigned reader appearance sheet; no grey bar under the tab bar.
-- Reader fixes: no leaked WebView, smarter mirror failover, large-text layout.
+🔗 Medium links open in Freedium: tap a story in a browser, chat or search result and pick Freedium — it opens in the reader, not the paywall.
+
+🎨 Reader Appearance, rebuilt: live palette preview, typefaces that show themselves, a finer size slider.
+
+🌗 Themed status and navigation bars; every screen holds up at your largest text size.
+
+🐞 Closed stories release their page, blocked stories no longer retire a working source, saved titles are clean.
