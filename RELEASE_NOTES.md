@@ -10,6 +10,9 @@
 
 - Continuous integration: formatting, analysis, the full test suite with coverage and a debug APK build on every change.
 - Reader fixes: the WebView is released when the article closes, a missing article no longer retires a working mirror, and the reader chrome survives Android's largest text scale.
+- Titles no longer carry the mirror's own `- Freedium` suffix in the library, the share sheet or the remove dialog.
+- The reader stylesheet is applied to one `<style>` element updated in place, with a single retry when the document has no root yet.
+- `scripts/check_foss.sh` fails CI or a release when a proprietary SDK appears in the dependency graph or the built APK.
 
 ## ✨ Included from v1.3.2
 
