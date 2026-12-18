@@ -18,6 +18,7 @@ void main() {
 
   Widget buildTile({
     required FavoriteArticle item,
+    String? imageUrl,
     bool hasOfflineCopy = false,
     VoidCallback? onTap,
     VoidCallback? onDelete,
@@ -26,6 +27,7 @@ void main() {
       child: Scaffold(
         body: FavoriteTile(
           item: item,
+          imageUrl: imageUrl,
           hasOfflineCopy: hasOfflineCopy,
           onTap: onTap ?? () {},
           onDelete: onDelete ?? () {},
@@ -92,6 +94,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Available offline'), findsNothing);
+    });
+
+    testWidgets('shows a left thumbnail only when an image URL exists', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTile(item: article()));
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+
+      await tester.pumpWidget(
+        buildTile(
+          item: article(),
+          imageUrl: 'https://miro.medium.com/v2/cover.jpg',
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(Image), findsOneWidget);
     });
   });
 }

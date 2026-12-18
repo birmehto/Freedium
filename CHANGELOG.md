@@ -4,6 +4,35 @@ All notable changes to Freedium are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-19
+
+### Added
+- **In-app browser** for links inside articles, with redirect unwrapping (`medium.com/r/`, Google, Facebook), back/forward/refresh controls, copy link, and open-in-browser actions.
+- **Article thumbnails in Library**: extracts `og:image` / `twitter:image` (with lazy-image fallback from cached offline HTML for older saved stories) while skipping tiny images and avatars.
+- **Editorial loading shimmer** (`ArticleLoadingShimmer`) shown during the initial article load, matching light and dark themes and respecting reduced-motion settings.
+- **Subtle offline-ready indicator** beside saved stories in Library backed by `ArticleCacheStore.cachedUrls()`.
+- **Reading progress bar** at the top of the article (`#freedium-read-progress`, GPU-composited, excluded from saved offline HTML).
+- **Dedicated `Licenses & Credits` page** replacing the popup dialog, with Flutter's package license browser.
+- **Shared `AppSpacing` scale** (`lib/core/theme/app_spacing.dart`) for consistent spacing across Home, Library, Settings, Reader Appearance, and Licenses.
+- **Scribe mirror** (`scribe.rawbit.ninja`) replacing the retired legacy backup mirror.
+
+### Changed
+- **Reader Appearance sheet redesigned** around a single grouped card with pure circular Theme swatches (diagonal split for System, distinct Dark vs OLED rims), circular `Aa` Typeface badges, a dual-anchor hairline slider with halo thumb, and a live-scaling preview in Settings (hidden inside the reader so the real article updates live behind the sheet).
+- **Streamlined article saving**: removed the redundant saved/removed snackbar — the pulsing filled heart in the app bar provides immediate feedback.
+- **Reader polish & performance**: parallelized startup init, non-blocking cache total refresh, one-shot lazy image promotion, cached contrast luminance lookups, `pre:has(button)` spacing so copy buttons never overlap code line 1, `70ch` max line width, table/kbd/mark/hr styling, and duplicate `onPageFinished` deduplication.
+- **Cleaner architecture**: split `app_controllers.dart` into `theme_controller.dart`, `reader_settings_controller.dart`, and `library_controller.dart` (keeping barrel re-exports); added shared `ExternalLauncher`, `configureSafeWebView`, `_watchCacheStore`, and memoized `filteredFavoritesProvider`.
+- **Cache store optimization**: SQL byte-length checks (`LENGTH(CAST(html AS BLOB))`) avoid loading multi-MB HTML bodies into RAM on overwrite/remove; eviction now loops across multiple batches; `LibraryStore` caches metadata in memory.
+- **Release & repo polish**: pinned `.flutter-version` to `3.50.3` with a release-script guard for reproducible F-Droid builds, streamlined SEO README, updated issue/PR templates, and added `.github/FUNDING.yml`.
+- **Licenses page**: removed the font licenses section from the in-app page (repo-level `THIRD_PARTY_NOTICES.md` remains intact).
+
+### Fixed
+- `ShareIntentService` now rejects non-Medium URLs and bare `medium.com/` homepages, matching `DeepLinkService`.
+- Guarded `ArticleController._extractMetadata()` against stale `originalUrl` writes after async navigation.
+- Fixed `SettingsController` re-reading `PackageInfo` on rebuilds, cached `_cachedAppVersion`, added `ref.mounted` guards, and removed redundant `themeMode` state writes.
+- Fixed `HomeController` and `FavoritesController` text-controller lifecycles inside `build()` and added `ref.mounted` guards after async awaits.
+- Fixed popup/new-window handling for text-node click targets and `target="_blank"` links so they route to the in-app browser.
+- Removed unused `showThemeDialog`, `showCreditsDialog`, and `clearPublishedAt` code.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

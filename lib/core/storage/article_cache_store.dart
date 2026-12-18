@@ -79,6 +79,88 @@ class ArticleCacheStore {
     return {for (final row in rows) ?row.read(_database.cachedArticles.url)};
   }
 
+  /// Extracts a lead thumbnail URL from cached HTML for each requested [urls]
+  /// entry that is stored offline.
+  ///
+  /// Used only as a fallback for favorites saved before `imageUrl` was
+  /// captured on save.
+  Future<Map<String, String>> cachedImageUrlsFor(Iterable<String> urls) async {
+    final keys = {for (final url in urls) url.trim()}..remove('');
+    if (keys.isEmpty) return const {};
+
+    final rows = await (_database.select(
+      _database.cachedArticles,
+    )..where((table) => table.url.isIn(keys))).get();
+
+    final result = <String, String>{};
+    for (final row in rows) {
+      final image = extractFirstImageUrl(row.html, baseUrl: row.url);
+      if (image != null) result[row.url] = image;
+    }
+    return result;
+  }
+
+  static final RegExp _imgTagPattern = RegExp(
+    r'<img\b[^>]*>',
+    caseSensitive: false,
+  );
+  static final RegExp _srcAttrPattern = RegExp(
+    r'''\b(?:data-src|data-original|data-lazy-src|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''',
+    caseSensitive: false,
+  );
+  static final RegExp _sizeAttrPattern = RegExp(
+    r'''\b(?:width|height)\s*=\s*["']?(\d+)["']?''',
+    caseSensitive: false,
+  );
+  static final RegExp _smallOrDecorativePattern = RegExp(
+    r'rounded-full|avatar|favicon|logo|emoji|/(?:fit/c/|resize:fill[:/])(?:[1-9]\d?|1[01]\d)\b',
+    caseSensitive: false,
+  );
+
+  /// Picks the first likely content image URL from saved article HTML.
+  static String? extractFirstImageUrl(String html, {String? baseUrl}) {
+    final base = baseUrl == null ? null : Uri.tryParse(baseUrl);
+    for (final match in _imgTagPattern.allMatches(html)) {
+      final tag = match.group(0)!;
+      if (_smallOrDecorativePattern.hasMatch(tag)) continue;
+
+      final tooSmall = _sizeAttrPattern.allMatches(tag).any((sizeMatch) {
+        final px = int.tryParse(sizeMatch.group(1) ?? '');
+        return px != null && px > 0 && px < 120;
+      });
+      if (tooSmall) continue;
+
+      final candidates = <String>[];
+      for (final attr in _srcAttrPattern.allMatches(tag)) {
+        final raw = attr.group(1) ?? attr.group(2) ?? attr.group(3) ?? '';
+        final unescaped = raw
+            .replaceAll('&amp;', '&')
+            .replaceAll('&quot;', '"')
+            .trim();
+        if (unescaped.isEmpty ||
+            unescaped.startsWith('data:') ||
+            unescaped.startsWith('blob:')) {
+          continue;
+        }
+        // Prefer lazy-load attributes if a non-empty src also exists.
+        if (attr.group(0)!.toLowerCase().startsWith('data-')) {
+          candidates.insert(0, unescaped);
+        } else {
+          candidates.add(unescaped);
+        }
+      }
+
+      for (final candidate in candidates) {
+        final resolved = base == null
+            ? candidate
+            : base.resolve(candidate).toString();
+        final cleaned = ArticleMeta.cleanImageUrl(resolved);
+        if (cleaned != null) return cleaned;
+      }
+    }
+    return null;
+  }
+
   /// Byte length of the stored HTML for [key], or `null` when absent.
   ///
   /// Avoids reading multi-megabyte article bodies into RAM just to track the

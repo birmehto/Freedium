@@ -4,60 +4,70 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/animation/app_animator.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/reader_settings_controller.dart';
 import '../../../core/reader/models/reader_settings.dart';
 import '../../../core/reader/models/reader_theme_mode.dart';
 import '../../../core/reader/reader_theme.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
-
-/// Sample size of the miniature reader, in logical pixels.
-const _kPreviewFontSize = 16.0;
 
 /// Opens the one appearance editor shared by Settings and the reader.
 ///
-/// The sheet watches and writes [readerSettingsProvider] itself, so callers do
-/// not have to thread state or callbacks through the route.
-Future<T?> showReaderAppearanceSheet<T>(BuildContext context) {
+/// Pass `showPreview: false` when opening above a live article so the sheet
+/// stays compact and the reader itself acts as the preview.
+Future<T?> showReaderAppearanceSheet<T>(
+  BuildContext context, {
+  bool showPreview = true,
+}) {
   final systemDark = Theme.of(context).brightness == Brightness.dark;
 
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
-    // The sheet owns its own SafeArea below, and the modal route has to leave
-    // the status bar alone: on Android 15+ the sheet would otherwise paint
-    // under the navigation bar.
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: AppTheme.paper(context),
-    barrierColor: AppTheme.scrim(context),
+    // Lighter scrim over the live article so theme and font edits read clearly
+    // on the page behind the sheet.
+    barrierColor: showPreview
+        ? AppTheme.scrim(context)
+        : Colors.black.withValues(alpha: 0.24),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     constraints: BoxConstraints(
       maxHeight: MediaQuery.sizeOf(context).height * 0.92,
     ),
-    builder: (_) => _ReaderAppearanceSheet(systemDark: systemDark),
+    builder: (_) => _ReaderAppearanceSheet(
+      systemDark: systemDark,
+      showPreview: showPreview,
+    ),
   );
 }
 
 class _ReaderAppearanceSheet extends ConsumerWidget {
-  const _ReaderAppearanceSheet({required this.systemDark});
+  const _ReaderAppearanceSheet({
+    required this.systemDark,
+    required this.showPreview,
+  });
 
   final bool systemDark;
+  final bool showPreview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(readerSettingsProvider);
     final controller = ref.read(readerSettingsProvider.notifier);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = AppTheme.ink(context);
     final muted = AppTheme.muted(context);
     final rule = AppTheme.rule(context);
-
-    // The typeface rows show their sample against the reader's own palette, so
-    // the glyph a reader judges is the one the article will paint.
-    final preview = ReaderTheme.previewColors(settings, systemDark: systemDark);
-    final previewBackground = ReaderTheme.hexToColor(preview.background);
-    final previewText = ReaderTheme.hexToColor(preview.text);
+    final groupSurface = isDark
+        ? const Color(0xFF151515)
+        : const Color(0xFFF5F5F3);
+    final groupDivider = isDark
+        ? const Color(0xFF262626)
+        : const Color(0xFFE6E6E2);
 
     final isDefault =
         settings.themeMode == ReaderThemeMode.system &&
@@ -71,19 +81,16 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 12, 0),
+            padding: const EdgeInsets.fromLTRB(22, 0, 10, 6),
             child: Row(
-              // The title wraps to two lines at large system text; keeping the
-              // row top-aligned leaves the close control beside the first line
-              // instead of floating halfway down the block.
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
                     'Reader Appearance',
                     style: GoogleFonts.sourceSerif4(
-                      fontSize: 24,
+                      fontSize: 22,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: -0.4,
                       color: ink,
                     ),
                   ),
@@ -98,93 +105,120 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
-              // The sheet itself paints behind the navigation bar, so the
-              // scrollable has to carry that inset or its last control sits
-              // under the system buttons.
               padding: EdgeInsets.fromLTRB(
-                24,
-                8,
-                24,
-                8 + MediaQuery.viewPaddingOf(context).bottom,
+                AppSpacing.lg,
+                AppSpacing.xxs,
+                AppSpacing.lg,
+                AppSpacing.sm + MediaQuery.viewPaddingOf(context).bottom,
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // A miniature of the reader, repainted from the same palette
-                  // the stylesheet uses, so every change is visible before it is
-                  // applied.
-                  AppAnimator.switcher(
-                    // Font size is applied live; only theme and family swap the
-                    // preview.
-                    key: Object.hash(settings.themeMode, settings.fontFamily),
-                    child: _ReaderPreview(
-                      settings: settings,
-                      systemDark: systemDark,
+                  if (showPreview) ...[
+                    AppAnimator.switcher(
+                      key: Object.hash(settings.themeMode, settings.fontFamily),
+                      child: _ReaderPreview(
+                        settings: settings,
+                        systemDark: systemDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 28),
-                  const _SectionLabel('Theme'),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final mode in ReaderThemeMode.values)
-                        _ThemeChip(
-                          mode: mode,
-                          selected: settings.themeMode == mode,
-                          systemDark: systemDark,
-                          onTap: () => controller.update(
-                            settings.copyWith(themeMode: mode),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  // Single grouped card inspired by Apple Books / Instapaper:
+                  // one calm surface holding Theme, Typeface, and Text size.
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: groupSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: rule.withValues(alpha: isDark ? 0.5 : 0.7),
+                        width: 0.75,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: AppSpacing.cardPadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const _GroupLabel('Theme'),
+                              const SizedBox(height: 14),
+                              _ThemeCircleRow(
+                                selectedMode: settings.themeMode,
+                                systemDark: systemDark,
+                                onSelected: (mode) => controller.update(
+                                  settings.copyWith(themeMode: mode),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  const _SectionLabel('Typeface'),
-                  const SizedBox(height: 12),
-                  // Single horizontal pill strip saves ~190 px over 4 stacked
-                  // rows so Theme, Typeface, and Text size stay above the fold.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _families.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          _FontChip(
-                            family: _families[i],
-                            selected: settings.fontFamily == _families[i],
-                            previewBackground: previewBackground,
-                            previewText: previewText,
-                            onTap: () => controller.update(
-                              settings.copyWith(fontFamily: _families[i]),
-                            ),
+                        Divider(
+                          height: 1,
+                          thickness: 0.75,
+                          color: groupDivider,
+                        ),
+                        Padding(
+                          padding: AppSpacing.cardPadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const _GroupLabel('Typeface'),
+                              const SizedBox(height: 14),
+                              _FontCircleRow(
+                                selectedFamily: settings.fontFamily,
+                                onSelected: (family) => controller.update(
+                                  settings.copyWith(fontFamily: family),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 0.75,
+                          color: groupDivider,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  const _GroupLabel('Text size'),
+                                  const Spacer(),
+                                  Text(
+                                    '${settings.fontSize.toStringAsFixed(0)} px',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: ink,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              _SizeSlider(
+                                size: settings.fontSize,
+                                surfaceColor: groupSurface,
+                                onChanged: (size) => controller.update(
+                                  settings.copyWith(fontSize: size),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      const _SectionLabel('Text size'),
-                      const Spacer(),
-                      Text(
-                        '${settings.fontSize.toStringAsFixed(0)} px',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: ink),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _SizeControl(
-                    size: settings.fontSize,
-                    onChanged: (size) =>
-                        controller.update(settings.copyWith(fontSize: size)),
-                  ),
-                  const SizedBox(height: 20),
-                  Divider(height: 1, color: rule),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
@@ -192,10 +226,11 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
                           ? null
                           : () => controller.update(const ReaderSettings()),
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        foregroundColor: muted,
                       ),
-                      icon: const Icon(LucideIcons.rotateCcw, size: 18),
+                      icon: const Icon(LucideIcons.rotateCcw, size: 15),
                       label: const Text('Reset defaults'),
                     ),
                   ),
@@ -207,18 +242,10 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
       ),
     );
   }
-
-  static const List<String> _families = [
-    'System',
-    'Georgia',
-    'Inter',
-    'Merriweather',
-  ];
 }
 
-/// A small uppercase heading, matching the labels used across Settings.
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.title);
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.title);
 
   final String title;
 
@@ -226,15 +253,154 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: AppTheme.muted(context), letterSpacing: 1.6),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: AppTheme.muted(context),
+        fontSize: 11,
+        letterSpacing: 1.4,
+        fontWeight: FontWeight.w500,
+      ),
     );
   }
 }
 
-/// One theme option: its palette as a swatch, its name, and a tick when chosen.
-class _ThemeChip extends StatelessWidget {
-  const _ThemeChip({
+/// Shared horizontal row of evenly spaced circles that falls back to scrolling
+/// on narrow viewports or enlarged system text scales.
+class _ResponsiveCircleRow extends StatelessWidget {
+  const _ResponsiveCircleRow({
+    required this.children,
+    required this.minFitWidth,
+    required this.scrollWidth,
+    this.maxFitTextScale = double.infinity,
+  });
+
+  final List<Widget> children;
+  final double minFitWidth;
+  final double scrollWidth;
+  final double maxFitTextScale;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final row = Row(children: children);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minFitWidth && scale <= maxFitTextScale) {
+          return row;
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: scrollWidth, child: row),
+        );
+      },
+    );
+  }
+}
+
+/// Shared circular option tile with double-ring active state and label below.
+class _CircleOptionTile extends StatelessWidget {
+  const _CircleOptionTile({
+    required this.label,
+    required this.selected,
+    required this.size,
+    required this.labelSize,
+    required this.child,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final double size;
+  final double labelSize;
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppTheme.ink(context);
+    final muted = AppTheme.muted(context);
+
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: size * 0.7,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                width: size,
+                height: size,
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? ink : Colors.transparent,
+                    width: 1.8,
+                  ),
+                ),
+                child: child,
+              ),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: labelSize,
+                  color: selected ? ink : muted,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pure circular color swatches — no repeated `Aa` inside Theme dots so color
+/// alone signals paper warmth and brightness.
+class _ThemeCircleRow extends StatelessWidget {
+  const _ThemeCircleRow({
+    required this.selectedMode,
+    required this.systemDark,
+    required this.onSelected,
+  });
+
+  final ReaderThemeMode selectedMode;
+  final bool systemDark;
+  final ValueChanged<ReaderThemeMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ResponsiveCircleRow(
+      minFitWidth: 260,
+      scrollWidth: 290,
+      children: [
+        for (final mode in ReaderThemeMode.values)
+          Expanded(
+            child: _ThemeColorCircle(
+              mode: mode,
+              selected: selectedMode == mode,
+              systemDark: systemDark,
+              onTap: () => onSelected(mode),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ThemeColorCircle extends StatelessWidget {
+  const _ThemeColorCircle({
     required this.mode,
     required this.selected,
     required this.systemDark,
@@ -248,118 +414,169 @@ class _ThemeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppTheme.ink(context);
-    final muted = AppTheme.muted(context);
-    final rule = AppTheme.rule(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return MergeSemantics(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: InkResponse(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              border: Border.all(color: selected ? ink : rule),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _ThemeSwatch(mode: mode, systemDark: systemDark),
-                const SizedBox(width: 9),
-                Text(
-                  mode.label,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: selected ? ink : muted),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 6),
-                  Icon(LucideIcons.check, size: 14, color: ink),
-                ],
-              ],
-            ),
-          ),
-        ),
+    // Deliberately separate Dark (#262626 + brighter rim) from OLED (#000000 +
+    // crisp hairline) so the two remain visibly distinct on dark sheets.
+    final (Color fill, Color innerBorder) = switch (mode) {
+      ReaderThemeMode.system => (Colors.transparent, Colors.transparent),
+      ReaderThemeMode.light => (
+        const Color(0xFFFFFFFF),
+        Colors.black.withValues(alpha: 0.12),
       ),
+      ReaderThemeMode.sepia => (
+        const Color(0xFFF3E9D2),
+        const Color(0xFF5B4636).withValues(alpha: 0.18),
+      ),
+      ReaderThemeMode.dark => (
+        const Color(0xFF262626),
+        Colors.white.withValues(alpha: 0.22),
+      ),
+      ReaderThemeMode.oled => (
+        const Color(0xFF000000),
+        Colors.white.withValues(alpha: isDark ? 0.32 : 0.14),
+      ),
+    };
+
+    final swatch = mode == ReaderThemeMode.system
+        ? const ClipOval(
+            child: CustomPaint(
+              painter: _SystemSplitPainter(),
+              child: SizedBox.expand(),
+            ),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill,
+              shape: BoxShape.circle,
+              border: Border.all(color: innerBorder),
+            ),
+            child: const SizedBox.expand(),
+          );
+
+    return _CircleOptionTile(
+      label: mode.label,
+      selected: selected,
+      size: 44,
+      labelSize: 11.5,
+      onTap: onTap,
+      child: swatch,
     );
   }
 }
 
-/// Compact horizontal typeface chip matching `_ThemeChip`, showing a tiny
-/// `Aa` sample in the target font next to its name.
-class _FontChip extends StatelessWidget {
-  const _FontChip({
+/// Diagonal white/charcoal circle communicating System light/dark mode.
+class _SystemSplitPainter extends CustomPainter {
+  const _SystemSplitPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lightPath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(0, size.height)
+      ..close();
+    final darkPath = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(lightPath, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawPath(darkPath, Paint()..color = const Color(0xFF1F1F1F));
+    canvas.drawOval(
+      Offset.zero & size,
+      Paint()
+        ..color = Colors.grey.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Circular `Aa` typeface selector — font shape is the signal here.
+class _FontCircleRow extends StatelessWidget {
+  const _FontCircleRow({
+    required this.selectedFamily,
+    required this.onSelected,
+  });
+
+  final String selectedFamily;
+  final ValueChanged<String> onSelected;
+
+  static const List<String> _families = [
+    'System',
+    'Georgia',
+    'Inter',
+    'Merriweather',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _ResponsiveCircleRow(
+      minFitWidth: 270,
+      scrollWidth: 340,
+      maxFitTextScale: 1.25,
+      children: [
+        for (final family in _families)
+          Expanded(
+            child: _FontCircleTile(
+              family: family,
+              selected: selectedFamily == family,
+              onTap: () => onSelected(family),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _FontCircleTile extends StatelessWidget {
+  const _FontCircleTile({
     required this.family,
     required this.selected,
-    required this.previewBackground,
-    required this.previewText,
     required this.onTap,
   });
 
   final String family;
   final bool selected;
-  final Color previewBackground;
-  final Color previewText;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = AppTheme.ink(context);
-    final muted = AppTheme.muted(context);
-    final rule = AppTheme.rule(context);
+    final paper = AppTheme.paper(context);
+    final idleFill = isDark ? const Color(0xFF232323) : const Color(0xFFFFFFFF);
+    final idleBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.10);
+    final resolvedFont = _fontFamily(family);
 
-    return MergeSemantics(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: InkResponse(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border.all(color: selected ? ink : rule),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: previewBackground,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: previewText.withValues(alpha: 0.22),
-                    ),
-                  ),
-                  child: Text(
-                    'Aa',
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontFamily: _fontFamily(family),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: previewText,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  family,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: selected ? ink : muted),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 6),
-                  Icon(LucideIcons.check, size: 14, color: ink),
-                ],
-              ],
+    return _CircleOptionTile(
+      label: family,
+      selected: selected,
+      size: 46,
+      labelSize: 11,
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected ? ink : idleFill,
+          shape: BoxShape.circle,
+          border: selected ? null : Border.all(color: idleBorder),
+        ),
+        child: Center(
+          child: Text(
+            'Aa',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: resolvedFont,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: selected ? paper : ink,
             ),
           ),
         ),
@@ -374,11 +591,16 @@ class _FontChip extends StatelessWidget {
   };
 }
 
-/// Decrease / slider / increase, with the value shown in the section header.
-class _SizeControl extends StatelessWidget {
-  const _SizeControl({required this.size, required this.onChanged});
+/// Minimalist dual-anchor `a` / `A` hairline slider.
+class _SizeSlider extends StatelessWidget {
+  const _SizeSlider({
+    required this.size,
+    required this.surfaceColor,
+    required this.onChanged,
+  });
 
   final double size;
+  final Color surfaceColor;
   final ValueChanged<double> onChanged;
 
   @override
@@ -402,6 +624,7 @@ class _SizeControl extends StatelessWidget {
             'A',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: size > ReaderSettings.kMinFontSize ? ink : muted,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -409,13 +632,23 @@ class _SizeControl extends StatelessWidget {
           child: Semantics(
             label: 'Text size',
             value: '${size.toStringAsFixed(0)} pixels',
-            child: Slider(
-              value: size,
-              min: ReaderSettings.kMinFontSize,
-              max: ReaderSettings.kMaxFontSize,
-              divisions: ReaderSettings.kFontSizeDivisions,
-              onChangeEnd: (_) => onChanged(size),
-              onChanged: onChanged,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: ink,
+                inactiveTrackColor: muted.withValues(alpha: 0.24),
+                thumbColor: ink,
+                overlayColor: ink.withValues(alpha: 0.10),
+                trackHeight: 3,
+                thumbShape: _RingSliderThumb(ringColor: surfaceColor),
+              ),
+              child: Slider(
+                value: size,
+                min: ReaderSettings.kMinFontSize,
+                max: ReaderSettings.kMaxFontSize,
+                divisions: ReaderSettings.kFontSizeDivisions,
+                onChangeEnd: (_) => onChanged(size),
+                onChanged: onChanged,
+              ),
             ),
           ),
         ),
@@ -424,8 +657,9 @@ class _SizeControl extends StatelessWidget {
           tooltip: 'Larger text',
           icon: Text(
             'A',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: size < ReaderSettings.kMaxFontSize ? ink : muted,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -434,8 +668,41 @@ class _SizeControl extends StatelessWidget {
   }
 }
 
-/// A live miniature of the reader, painted from exactly the colors the
-/// stylesheet applies.
+class _RingSliderThumb extends SliderComponentShape {
+  const _RingSliderThumb({required this.ringColor});
+
+  final Color ringColor;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(20, 20);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawCircle(center, 9.5, Paint()..color = ringColor);
+    canvas.drawCircle(
+      center,
+      7.5,
+      Paint()..color = sliderTheme.thumbColor ?? const Color(0xFF111111),
+    );
+  }
+}
+
+/// Compact miniature shown when the sheet is opened from Settings (where no
+/// live article sits behind it).
 class _ReaderPreview extends StatelessWidget {
   const _ReaderPreview({required this.settings, required this.systemDark});
 
@@ -445,92 +712,58 @@ class _ReaderPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preview = ReaderTheme.previewColors(settings, systemDark: systemDark);
+    final bg = ReaderTheme.hexToColor(preview.background);
     final text = ReaderTheme.hexToColor(preview.text);
     final secondary = ReaderTheme.hexToColor(preview.secondaryText);
     final link = ReaderTheme.hexToColor(preview.link);
     final fontFamily = settings.isSystemFont ? null : settings.fontFamily;
-
-    // The sample is drawn at a fixed size, not at `settings.fontSize`: this
-    // sheet is app UI, and dragging the slider must not resize it. The slider's
-    // own label reports the value, and the article behind the sheet — a WebView
-    // that never sees Flutter's text scale — is where the size is actually
-    // visible. `withNoTextScaling` below keeps the OS font setting from
-    // inflating the sample either, so it stays a truthful miniature.
-    const size = _kPreviewFontSize;
+    final bodySize = settings.fontSize.clamp(
+      ReaderSettings.kMinFontSize,
+      ReaderSettings.kMaxFontSize,
+    );
+    final titleSize = (bodySize * 1.12).clamp(14.0, 26.0);
 
     return MediaQuery.withNoTextScaling(
       child: Material(
         color: Colors.transparent,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
           decoration: BoxDecoration(
-            color: ReaderTheme.hexToColor(preview.background),
-            borderRadius: BorderRadius.circular(14),
+            color: bg,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: text.withValues(alpha: 0.12)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Aa',
-                    style: TextStyle(
-                      color: text,
-                      fontFamily: fontFamily,
-                      fontSize: size * 1.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: text.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      _resolvedModeLabel,
-                      style: TextStyle(
-                        color: text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               Text(
                 'The shape of readable text',
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: text,
                   fontFamily: fontFamily,
-                  fontSize: size,
+                  fontSize: titleSize,
                   fontWeight: FontWeight.w600,
-                  height: 1.2,
+                  letterSpacing: -0.2,
+                  height: 1.25,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'Good reading keeps its rhythm in any light — '
                 'a comfortable line, the same words, a calmer surface.',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: secondary,
                   fontFamily: fontFamily,
-                  fontSize: size,
+                  fontSize: bodySize,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Text(
@@ -538,12 +771,22 @@ class _ReaderPreview extends StatelessWidget {
                     style: TextStyle(
                       color: link,
                       fontFamily: fontFamily,
-                      fontSize: size * 0.9,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(LucideIcons.arrowRight, size: 16, color: link),
+                  Icon(LucideIcons.arrowRight, size: 13, color: link),
+                  const Spacer(),
+                  Text(
+                    _resolvedModeLabel.toUpperCase(),
+                    style: TextStyle(
+                      color: secondary.withValues(alpha: 0.78),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -560,32 +803,4 @@ class _ReaderPreview extends StatelessWidget {
     ReaderThemeMode.sepia => 'Sepia',
     ReaderThemeMode.oled => 'OLED',
   };
-}
-
-/// A swatch of the palette a theme chip selects.
-class _ThemeSwatch extends StatelessWidget {
-  const _ThemeSwatch({required this.mode, required this.systemDark});
-
-  final ReaderThemeMode mode;
-  final bool systemDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = ReaderTheme.previewColors(
-      ReaderSettings(themeMode: mode),
-      systemDark: systemDark,
-    );
-    final background = ReaderTheme.hexToColor(preview.background);
-    final text = ReaderTheme.hexToColor(preview.text);
-
-    return Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: text.withValues(alpha: 0.28)),
-      ),
-    );
-  }
 }

@@ -2,6 +2,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/animation/app_animator.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../support/widgets/support_dialog.dart';
 import '../widgets/home_hero.dart';
@@ -17,19 +18,19 @@ class HomePage extends StatelessWidget {
       backgroundColor: AppTheme.paper(context),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+          padding: AppSpacing.screenPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const HomeHero(),
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.xxxl),
               const HomeUnlockForm(),
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.xxxl),
               AppAnimator.entrance(
                 delay: const Duration(milliseconds: 80),
                 child: const _Explainer(),
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: AppSpacing.md),
               const _SupportFooter(),
             ],
           ),
@@ -69,7 +70,7 @@ class _Explainer extends StatelessWidget {
                   color: muted,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +80,7 @@ class _Explainer extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(color: ink),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       _steps[i].$3,
                       style: Theme.of(context).textTheme.bodySmall
@@ -91,9 +92,9 @@ class _Explainer extends StatelessWidget {
             ],
           ),
           if (i < _steps.length - 1) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Divider(height: 1, color: rule),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
           ],
         ],
       ],
@@ -112,7 +113,7 @@ class _SupportFooter extends StatelessWidget {
     return Column(
       children: [
         Divider(height: 1, color: rule),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         TextButton(
           onPressed: () => showSupportDialog(context),
           child: Text(

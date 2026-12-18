@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/providers/service_providers.dart';
 import '../../../core/storage/preferences_store.dart';
@@ -65,15 +65,13 @@ class SettingsController extends Notifier<SettingsState> {
   }
 
   void setThemeMode(String mode) {
+    // build() watches themeControllerProvider, so SettingsState updates once
+    // from the single source of truth.
     ref.read(themeControllerProvider.notifier).setThemeMode(mode);
-    state = state.copyWith(themeMode: mode);
   }
 
   void toggleTheme(bool dark) {
     ref.read(themeControllerProvider.notifier).toggleTheme(dark);
-    state = state.copyWith(
-      themeMode: dark ? PreferencesStore.modeDark : PreferencesStore.modeLight,
-    );
   }
 
   void setPreferredMirror(String? mirrorId) {

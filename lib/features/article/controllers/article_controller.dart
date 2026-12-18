@@ -7,7 +7,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/library_controller.dart';
+import '../../../core/controllers/reader_settings_controller.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/article_meta.dart';
 import '../../../core/models/favorite_article.dart';
@@ -43,6 +45,7 @@ class ArticleState {
     this.articleTitle = '',
     this.articleAuthor = '',
     this.articlePublication = '',
+    this.articleImageUrl = '',
     this.publishedAt,
     this.wordCount = 0,
     this.readingTime = 0,
@@ -62,6 +65,7 @@ class ArticleState {
   final String articleTitle;
   final String articleAuthor;
   final String articlePublication;
+  final String articleImageUrl;
   final DateTime? publishedAt;
   final int wordCount;
   final int readingTime;
@@ -81,8 +85,8 @@ class ArticleState {
     String? articleTitle,
     String? articleAuthor,
     String? articlePublication,
+    String? articleImageUrl,
     DateTime? publishedAt,
-    bool clearPublishedAt = false,
     int? wordCount,
     int? readingTime,
     bool? isOffline,
@@ -101,7 +105,8 @@ class ArticleState {
       articleTitle: articleTitle ?? this.articleTitle,
       articleAuthor: articleAuthor ?? this.articleAuthor,
       articlePublication: articlePublication ?? this.articlePublication,
-      publishedAt: clearPublishedAt ? null : publishedAt ?? this.publishedAt,
+      articleImageUrl: articleImageUrl ?? this.articleImageUrl,
+      publishedAt: publishedAt ?? this.publishedAt,
       wordCount: wordCount ?? this.wordCount,
       readingTime: readingTime ?? this.readingTime,
       isOffline: isOffline ?? this.isOffline,
@@ -214,6 +219,7 @@ class ArticleController extends Notifier<ArticleState> {
       articleTitle: cached.title,
       articleAuthor: cached.author ?? '',
       articlePublication: cached.publication ?? '',
+      articleImageUrl: cached.imageUrl ?? '',
       wordCount: cached.wordCount,
       readingTime: cached.readingTimeMinutes,
       publishedAt: cached.publishedAt,
@@ -492,6 +498,7 @@ class ArticleController extends Notifier<ArticleState> {
         articleTitle: meta.title,
         articleAuthor: meta.author ?? '',
         articlePublication: meta.publication ?? '',
+        articleImageUrl: meta.imageUrl ?? '',
         wordCount: meta.wordCount,
         readingTime: meta.readingTimeMinutes,
         publishedAt: meta.publishedAt,
@@ -569,6 +576,7 @@ class ArticleController extends Notifier<ArticleState> {
         : state.articlePublication,
     publishedAt: state.publishedAt,
     wordCount: state.wordCount,
+    imageUrl: state.articleImageUrl.isEmpty ? null : state.articleImageUrl,
   );
 
   Future<CachedArticle?> _offlineCopy() async {
@@ -735,6 +743,7 @@ ${copy.html}
       visitedAt: DateTime.now(),
       author: state.articleAuthor.isEmpty ? null : state.articleAuthor,
       domain: articleDomain.isEmpty ? null : articleDomain,
+      imageUrl: state.articleImageUrl.isEmpty ? null : state.articleImageUrl,
     );
 
     // Claim before the first await so two quick taps cannot undo each other.
@@ -747,11 +756,9 @@ ${copy.html}
       if (favorited) {
         final saved = await _saveArticleOffline();
         if (!_disposed) state = state.copyWith(hasOfflineCopy: saved);
-        AppSnackbar.message('Article saved to library');
       } else {
         await ref.read(storageServiceProvider).cache.remove(url);
         if (!_disposed) state = state.copyWith(hasOfflineCopy: false);
-        AppSnackbar.message('Article removed from library');
       }
     } finally {
       if (!_disposed) state = state.copyWith(isStoringArticle: false);

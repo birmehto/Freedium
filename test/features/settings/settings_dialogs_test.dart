@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedium/core/config/mirror_source.dart';
 import 'package:freedium/core/providers/service_providers.dart';
-import 'package:freedium/core/storage/preferences_store.dart';
 import 'package:freedium/features/settings/widgets/settings_dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,40 +74,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(services.storage.preferences.preferredMirror, isNull);
-    });
-  });
-
-  group('showThemeDialog', () {
-    testWidgets('persists an explicit theme mode', (tester) async {
-      await openDialog(tester, showThemeDialog);
-
-      await tester.tap(find.text('Dark'));
-      await tester.pumpAndSettle();
-
-      expect(services.storage.preferences.themeMode, PreferencesStore.modeDark);
-    });
-  });
-
-  group('showCreditsDialog', () {
-    testWidgets('shows license details and opens Flutter LicensePage', (
-      tester,
-    ) async {
-      await openDialog(tester, showCreditsDialog);
-
-      expect(find.text('Licenses & Credits'), findsOneWidget);
-      expect(find.textContaining('Not affiliated with'), findsOneWidget);
-      expect(
-        find.textContaining('Stories belong to their authors'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('MIT License'), findsOneWidget);
-      expect(find.text('Close'), findsOneWidget);
-      expect(find.text('Open-source licenses'), findsOneWidget);
-
-      await tester.tap(find.text('Open-source licenses'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LicensePage), findsOneWidget);
     });
   });
 }

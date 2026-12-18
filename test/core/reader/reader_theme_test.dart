@@ -259,6 +259,13 @@ void main() {
       expect(script, contains('Freedium'));
       expect(script, contains('Mirror'));
     });
+
+    test('extracts an article image URL preferring og:image', () {
+      const script = ReaderTheme.extractMetaJs;
+
+      expect(script, contains('meta[property="og:image"]'));
+      expect(script, contains('imageUrl'));
+    });
   });
 
   group('earlyStyleInjector', () {

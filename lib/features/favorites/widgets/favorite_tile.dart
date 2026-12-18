@@ -3,10 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/models/article_meta.dart';
 import '../../../core/models/favorite_article.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// A saved article row: a serif title over a single quiet metadata line.
+/// A saved article row: an optional left thumbnail beside a serif title and a
+/// single quiet metadata line.
 ///
 /// Deliberately plain — the list supplies the hairline separators and the
 /// [Dismissible] supplies the swipe, so a tile is just the content and a
@@ -16,6 +19,7 @@ class FavoriteTile extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.onDelete,
+    this.imageUrl,
     this.hasOfflineCopy = false,
     super.key,
   });
@@ -23,19 +27,34 @@ class FavoriteTile extends StatelessWidget {
   final FavoriteArticle item;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+
+  /// Optional override thumbnail (e.g. extracted from an older offline copy).
+  final String? imageUrl;
   final bool hasOfflineCopy;
 
   @override
   Widget build(BuildContext context) {
     final ink = AppTheme.ink(context);
     final muted = AppTheme.muted(context);
+    final rule = AppTheme.rule(context);
+    final resolvedImageUrl = ArticleMeta.cleanImageUrl(
+      imageUrl ?? item.imageUrl,
+    );
 
     return InkResponse(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Row(
           children: [
+            if (resolvedImageUrl != null) ...[
+              _ArticleThumbnail(
+                url: resolvedImageUrl,
+                muted: muted,
+                rule: rule,
+              ),
+              const SizedBox(width: 14),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +98,7 @@ class FavoriteTile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.sm),
             IconButton(
               icon: Icon(LucideIcons.trash2, size: 18, color: muted),
               tooltip: 'Remove from library',
@@ -100,4 +119,50 @@ class FavoriteTile extends StatelessWidget {
     item.domain,
     _dateFormat.format(item.visitedAt),
   ].whereType<String>().join(' · ');
+}
+
+class _ArticleThumbnail extends StatelessWidget {
+  const _ArticleThumbnail({
+    required this.url,
+    required this.muted,
+    required this.rule,
+  });
+
+  static const double _size = 64;
+
+  final String url;
+  final Color muted;
+  final Color rule;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheSize = (_size * dpr).round();
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(color: rule.withValues(alpha: 0.35)),
+      child: Center(child: Icon(LucideIcons.image, size: 18, color: muted)),
+    );
+
+    return Container(
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: rule, width: 0.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.network(
+        url,
+        fit: BoxFit.cover,
+        // Preserve aspect ratio while capping decoded height for smooth scroll.
+        cacheHeight: cacheSize,
+        gaplessPlayback: true,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return placeholder;
+        },
+        errorBuilder: (context, error, stackTrace) => placeholder,
+      ),
+    );
+  }
 }

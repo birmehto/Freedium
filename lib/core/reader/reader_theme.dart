@@ -758,12 +758,68 @@ $hostModeSyncJs
     })
     .length;
 
+  var imageUrl = pick([
+    'meta[property="og:image:secure_url"]',
+    'meta[property="og:image"]',
+    'meta[name="twitter:image:src"]',
+    'meta[name="twitter:image"]'
+  ]);
+
+  function resolveHttpUrl(raw) {
+    if (!raw) return '';
+    try {
+      var parsed = new URL(raw.trim(), document.baseURI);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+        ? parsed.href
+        : '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function looksSmallOrDecorative(img, src) {
+    if (!src || /^data:|^blob:/i.test(src)) return true;
+    var cls = (img.className && img.className.toString) ? img.className.toString() : '';
+    if (/rounded-full|avatar|favicon|logo|emoji/i.test(cls + ' ' + src)) return true;
+    if (/\/(?:fit\/c\/|resize:fill[:\/])(?:[1-9]\d?|1[01]\d)\b/i.test(src)) return true;
+    var attrW = parseInt(img.getAttribute('width') || '', 10);
+    var attrH = parseInt(img.getAttribute('height') || '', 10);
+    if ((attrW > 0 && attrW < 120) || (attrH > 0 && attrH < 120)) return true;
+    var rect = img.getBoundingClientRect ? img.getBoundingClientRect() : null;
+    if (rect && rect.width > 0 && rect.height > 0 && (rect.width < 120 || rect.height < 80)) {
+      return true;
+    }
+    return false;
+  }
+
+  imageUrl = resolveHttpUrl(imageUrl);
+  if (!imageUrl && article) {
+    var imgs = article.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var candidate =
+        img.currentSrc ||
+        img.getAttribute('src') ||
+        img.getAttribute('data-src') ||
+        img.getAttribute('data-original') ||
+        img.getAttribute('data-lazy-src') ||
+        '';
+      if (looksSmallOrDecorative(img, candidate)) continue;
+      var resolved = resolveHttpUrl(candidate);
+      if (resolved) {
+        imageUrl = resolved;
+        break;
+      }
+    }
+  }
+
   return JSON.stringify({
     title: title,
     author: author,
     publication: publication,
     publishedAt: publishedAt,
-    wordCount: words
+    wordCount: words,
+    imageUrl: imageUrl
   });
 })();
 ''';

@@ -364,4 +364,46 @@ void main() {
       expect(cache.cachedBytes.value, 1024 * 1024 + 512 * 1024);
     });
   });
+
+  group('extractFirstImageUrl', () {
+    test('skips avatars, tiny images and data URIs', () {
+      const html = '''
+<img class="rounded-full" src="https://miro.medium.com/avatar.jpg" width="48" height="48">
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">
+<img src="https://miro.medium.com/v2/resize:fill:88:88/author.jpg">
+<img src="https://miro.medium.com/v2/fit/c/64/64/author.jpg">
+<img data-src="https://miro.medium.com/v2/hero.jpg?a=1&amp;b=2" src="/placeholder.png">
+''';
+
+      expect(
+        ArticleCacheStore.extractFirstImageUrl(
+          html,
+          baseUrl: 'https://medium.com/@u/post',
+        ),
+        'https://miro.medium.com/v2/hero.jpg?a=1&b=2',
+      );
+    });
+
+    test('cachedImageUrlsFor resolves fallback images for requested URLs', () async {
+      await cache.save(
+        url: 'https://medium.com/with-img',
+        html:
+            '<article><img src="https://miro.medium.com/cover.png"></article>',
+      );
+      await cache.save(
+        url: 'https://medium.com/no-img',
+        html: '<article><p>Text only</p></article>',
+      );
+
+      final found = await cache.cachedImageUrlsFor([
+        'https://medium.com/with-img',
+        'https://medium.com/no-img',
+        'https://medium.com/missing',
+      ]);
+
+      expect(found, {
+        'https://medium.com/with-img': 'https://miro.medium.com/cover.png',
+      });
+    });
+  });
 }

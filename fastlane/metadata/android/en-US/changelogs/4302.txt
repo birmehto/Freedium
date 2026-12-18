@@ -1,0 +1,11 @@
+Version 1.5.0
+
+🌐 In-app browser: article links open inside Freedium with redirect unwrapping and navigation controls.
+
+🖼️ Library thumbnails & offline checkmarks for saved stories.
+
+✨ Editorial loading shimmer and reading progress bar.
+
+🎨 Redesigned Reader Appearance sheet with circular theme & font pickers and a live-scaling preview.
+
+🔁 Added Scribe mirror, dedicated Licenses & Credits page, and faster cache handling.

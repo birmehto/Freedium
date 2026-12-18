@@ -6,6 +6,7 @@ class ArticleMeta {
     this.publication,
     this.publishedAt,
     this.wordCount = 0,
+    this.imageUrl,
   });
 
   factory ArticleMeta.fromJson(Map<String, dynamic>? json) {
@@ -16,7 +17,21 @@ class ArticleMeta {
       publication: json['publication'] as String?,
       publishedAt: DateTime.tryParse(json['publishedAt'] as String? ?? ''),
       wordCount: (json['wordCount'] as num?)?.toInt() ?? 0,
+      imageUrl: cleanImageUrl(json['imageUrl'] as String?),
     );
+  }
+
+  /// Keeps only non-empty `http` or `https` image URLs with a host.
+  static String? cleanImageUrl(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 
   /// Strips the mirror's own site suffix from a page title.
@@ -38,6 +53,7 @@ class ArticleMeta {
   final String? publication;
   final DateTime? publishedAt;
   final int wordCount;
+  final String? imageUrl;
 
   Map<String, dynamic> toJson() => {
     'title': title,
@@ -45,6 +61,7 @@ class ArticleMeta {
     'publication': publication,
     'publishedAt': publishedAt?.toIso8601String(),
     'wordCount': wordCount,
+    'imageUrl': imageUrl,
   };
 
   /// Words an average reader gets through in a minute, used for the estimate.

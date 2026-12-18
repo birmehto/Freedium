@@ -4,12 +4,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/mirror_source.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/theme_controller.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../support/widgets/support_dialog.dart';
 import '../controllers/settings_controller.dart';
 import '../widgets/reader_appearance_sheet.dart';
 import '../widgets/settings_dialogs.dart';
+import 'licenses_page.dart';
 
 /// Grouped rows under quiet uppercase labels — no elevated cards.
 class SettingsPage extends ConsumerWidget {
@@ -36,7 +38,7 @@ class SettingsPage extends ConsumerWidget {
       backgroundColor: AppTheme.paper(context),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 48),
+          padding: AppSpacing.settingsScreenPadding,
           children: [
             Text(
               'Settings',
@@ -47,7 +49,7 @@ class SettingsPage extends ConsumerWidget {
                 letterSpacing: -1.2,
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
 
             const _SectionLabel('APPEARANCE'),
             _SettingsRow(
@@ -66,7 +68,7 @@ class SettingsPage extends ConsumerWidget {
               trailing: Icon(LucideIcons.chevronRight, size: 18, color: muted),
             ),
 
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
             const _SectionLabel('SOURCE'),
             _SettingsRow(
               title: 'Preferred Mirror',
@@ -84,7 +86,7 @@ class SettingsPage extends ConsumerWidget {
               ),
             ),
 
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
             const _SectionLabel('ABOUT'),
             _SettingsRow(
               title: 'Support Freedium',
@@ -116,7 +118,9 @@ class SettingsPage extends ConsumerWidget {
             _SettingsRow(
               title: 'Licenses & Credits',
               subtitle: 'The tiny legal bit',
-              onTap: () => showCreditsDialog(context),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const LicensesPage()),
+              ),
             ),
           ],
         ),
@@ -133,7 +137,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Text(
         title,
         style: Theme.of(context).textTheme.labelSmall

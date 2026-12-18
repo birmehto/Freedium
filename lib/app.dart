@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_shell.dart';
-import 'core/controllers/app_controllers.dart';
+import 'core/controllers/theme_controller.dart';
 import 'core/navigation/app_navigation.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_snackbar.dart';
