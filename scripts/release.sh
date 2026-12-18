@@ -12,7 +12,8 @@
 #   ./scripts/release.sh v1.3.2     # explicit tag/version
 #
 # Prerequisites:
-#   - Flutter SDK on PATH (or at /home/bir/Android/flutter/bin/flutter)
+#   - Flutter SDK on PATH (or at /home/bir/Android/flutter/bin/flutter),
+#     matching the version pinned in .flutter-version
 #   - GitHub CLI (gh) authenticated
 #   - android/key.properties with a valid signing config
 #   - git branch and tag pushed before creating the release
@@ -46,6 +47,18 @@ command -v gh >/dev/null 2>&1 || { echo "ERROR: gh (GitHub CLI) not found on PAT
 gh auth status >/dev/null 2>&1 || { echo "ERROR: gh is not authenticated" >&2; exit 1; }
 [[ -d "$REPO_ROOT/android" ]] || { echo "ERROR: android/ directory missing" >&2; exit 1; }
 [[ -f "$REPO_ROOT/android/key.properties" ]] || { echo "ERROR: android/key.properties missing" >&2; exit 1; }
+
+# F-Droid rebuilds from source with the version pinned in .flutter-version and
+# compares the result against these release APKs. A different local SDK changes
+# libflutter.so / libapp.so and fails verification, so refuse to build.
+PINNED_FLUTTER_VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/.flutter-version" 2>/dev/null || true)"
+[[ -n "$PINNED_FLUTTER_VERSION" ]] || { echo "ERROR: .flutter-version is missing or empty" >&2; exit 1; }
+INSTALLED_FLUTTER_VERSION="$(flutter --version --machine | sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' | head -n1)"
+if [[ "$INSTALLED_FLUTTER_VERSION" != "$PINNED_FLUTTER_VERSION" ]]; then
+  echo "ERROR: Flutter $INSTALLED_FLUTTER_VERSION is on PATH, but .flutter-version pins $PINNED_FLUTTER_VERSION." >&2
+  echo "       Switch to the pinned Flutter or update .flutter-version before releasing." >&2
+  exit 1
+fi
 
 # ── Prepare canonical build workspace (matches F-Droid recipe) ──────────────
 cleanup() {
