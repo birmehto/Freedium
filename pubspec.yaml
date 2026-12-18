@@ -20,6 +20,7 @@ dependencies:
   drift: ^2.36.0
   drift_flutter: ^0.3.1
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
   lucide_icons_flutter: ^4.0.5
   app_links: ^7.2.2
 

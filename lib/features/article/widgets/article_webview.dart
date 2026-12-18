@@ -180,7 +180,13 @@ class _ArticleWebViewState extends State<ArticleWebView> {
       webViewController.setBackgroundColor(ReaderTheme.hexToColor(bgHex)),
     );
 
-    configureSafeWebView(webViewController, enableZoom: false);
+    // The reader shows a reading-progress bar at the top, so the platform's
+    // side scrollbar is redundant clutter.
+    configureSafeWebView(
+      webViewController,
+      enableZoom: false,
+      showScrollBars: false,
+    );
     unawaited(webViewController.setUserAgent(_readerUserAgent));
     unawaited(
       webViewController.setNavigationDelegate(_buildNavigationDelegate()),
