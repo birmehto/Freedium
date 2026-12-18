@@ -145,11 +145,28 @@ void main() {
         containsAll([
           'freedium',
           'mirror',
-          'freedium-legacy',
+          'scribe',
           'archive-ph',
           'archive-is',
         ]),
       );
+    });
+
+    test('drops the parked freedium.cfd domain', () {
+      final hosts = MirrorCatalog.createDefaults().map((m) => m.host);
+      expect(hosts, isNot(contains('freedium.cfd')));
+    });
+
+    test('scribe takes the raw original URL as its path', () {
+      final scribe = MirrorCatalog.createDefaults().firstWhere(
+        (m) => m.id == 'scribe',
+      );
+
+      expect(
+        scribe.buildUrl(_article),
+        'https://scribe.rawbit.ninja/$_article',
+      );
+      expect(scribe.allowedHosts, {'scribe.rawbit.ninja'});
     });
 
     test('the web mirror uses the query-parameter route it serves', () {

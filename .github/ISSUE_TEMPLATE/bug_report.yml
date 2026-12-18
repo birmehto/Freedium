@@ -1,56 +1,78 @@
-name: 🐞 Bug report
-description: Report a problem with Freedium
-labels: ["bug", "flutter"]
+name: Bug report
+description: Report a problem or broken article in Freedium
+labels: ["bug"]
 body:
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: What is the problem?
+      label: What happened?
+      description: Briefly describe the bug.
     validations:
       required: true
+
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: How can we trigger it?
+      description: How can we trigger the issue?
       placeholder: |
-        1. Open the article ...
+        1. Open or share a Medium link
         2. Tap ...
-        3. See ...
+        3. See error
     validations:
       required: true
-  - type: textarea
-    id: expected
+
+  - type: input
+    id: url
     attributes:
-      label: Expected behavior
-      description: What did you expect to happen?
-    validations:
-      required: true
-  - type: textarea
-    id: actual
+      label: Failing Medium URL (optional)
+      description: Helps us reproduce broken-article issues quickly.
+      placeholder: https://medium.com/...
+
+  - type: dropdown
+    id: mirror
     attributes:
-      label: Actual behavior
-      description: What actually happened?
-    validations:
-      required: true
+      label: Mirror used (optional)
+      description: Which source was selected when the issue happened?
+      options:
+        - Not sure / N/A
+        - Freedium
+        - Freedium Web
+        - Scribe
+        - Archive.ph
+        - Archive.is
+
+  - type: input
+    id: app-version
+    attributes:
+      label: App version (optional)
+      description: Shown at the bottom of Settings (e.g. 1.4.0).
+
+  - type: dropdown
+    id: install-source
+    attributes:
+      label: Installed from (optional)
+      options:
+        - Google Play
+        - GitHub APK
+        - Built from source
+        - Other
+
   - type: input
     id: device
     attributes:
-      label: Device
-      description: e.g. Pixel 9, Samsung Galaxy S24
-  - type: input
-    id: android-version
+      label: Device & Android version (optional)
+      placeholder: e.g. Pixel 9, Android 15
+
+  - type: textarea
+    id: screenshots
     attributes:
-      label: Android version
-      description: e.g. Android 15
-  - type: input
-    id: flutter-version
-    attributes:
-      label: Flutter version
-      description: Output of `flutter --version`
+      label: Screenshots (optional)
+      description: If helpful, drag and drop a screenshot or screen recording here. Please blur any personal info.
+      placeholder: Drop image(s) here...
+
   - type: textarea
     id: logs
     attributes:
-      label: Screenshots / logs
-      description: Paste screenshots or `flutter run` logs (remove any private data).
+      label: Logs / additional context (optional)
+      description: Paste any error details or notes (remove any private data).
