@@ -96,12 +96,20 @@ void main() {
       expect(find.byTooltip('Available offline'), findsNothing);
     });
 
-    testWidgets('shows a left thumbnail only when an image URL exists', (
+    testWidgets('always shows a left thumbnail, falling back to the app icon', (
       tester,
     ) async {
       await tester.pumpWidget(buildTile(item: article()));
       await tester.pump();
-      expect(find.byType(Image), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == 'assets/images/app_icon.png',
+        ),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(
         buildTile(
@@ -110,7 +118,12 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(Image), findsOneWidget);
+      // A cover URL renders a network provider (wrapped in ResizeImage for the
+      // cache size) rather than the asset fallback.
+      expect(
+        find.byWidgetPredicate((w) => w is Image && w.image is! AssetImage),
+        findsWidgets,
+      );
     });
   });
 }

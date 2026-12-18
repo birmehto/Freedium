@@ -8,7 +8,8 @@ import '../../../core/models/favorite_article.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// A saved article row: an optional left thumbnail beside a serif title and a
+/// A saved article row: a left thumbnail (the cover, or the app icon when a
+/// story has none) beside a serif title and a
 /// single quiet metadata line.
 ///
 /// Deliberately plain — the list supplies the hairline separators and the
@@ -47,14 +48,11 @@ class FavoriteTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Row(
           children: [
-            if (resolvedImageUrl != null) ...[
-              _ArticleThumbnail(
-                url: resolvedImageUrl,
-                muted: muted,
-                rule: rule,
-              ),
-              const SizedBox(width: 14),
-            ],
+            _ArticleThumbnail(
+              url: resolvedImageUrl,
+              rule: rule,
+            ),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,26 +120,19 @@ class FavoriteTile extends StatelessWidget {
 }
 
 class _ArticleThumbnail extends StatelessWidget {
-  const _ArticleThumbnail({
-    required this.url,
-    required this.muted,
-    required this.rule,
-  });
+  const _ArticleThumbnail({required this.url, required this.rule});
 
   static const double _size = 64;
 
-  final String url;
-  final Color muted;
+  /// The story cover, or `null` when the article carried no image.
+  final String? url;
   final Color rule;
 
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cacheSize = (_size * dpr).round();
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(color: rule.withValues(alpha: 0.35)),
-      child: Center(child: Icon(LucideIcons.image, size: 18, color: muted)),
-    );
+    final cover = url;
 
     return Container(
       width: _size,
@@ -151,18 +142,29 @@ class _ArticleThumbnail extends StatelessWidget {
         border: Border.all(color: rule, width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Image.network(
-        url,
-        fit: BoxFit.cover,
-        // Preserve aspect ratio while capping decoded height for smooth scroll.
-        cacheHeight: cacheSize,
-        gaplessPlayback: true,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return placeholder;
-        },
-        errorBuilder: (context, error, stackTrace) => placeholder,
-      ),
+      // No cover, or one that failed to load, falls back to the app's brand
+      // mark rather than an empty broken-image glyph.
+      child: cover == null
+          ? const _BrandMark()
+          : Image.network(
+              cover,
+              fit: BoxFit.cover,
+              // Preserve aspect ratio while capping decoded height for smooth scroll.
+              cacheHeight: cacheSize,
+              gaplessPlayback: true,
+              loadingBuilder: (context, child, loadingProgress) =>
+                  loadingProgress == null ? child : const _BrandMark(),
+              errorBuilder: (context, error, stackTrace) => const _BrandMark(),
+            ),
     );
   }
+}
+
+/// The Freedium app icon, shown in place of a missing or failed cover.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) =>
+      Image.asset('assets/images/app_icon.png', fit: BoxFit.cover);
 }

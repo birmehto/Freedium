@@ -38,3 +38,5 @@ flutter:
   assets:
     # google_fonts finds these by filename and never needs to fetch at runtime.
     - assets/fonts/
+    # Brand mark shown as the fallback thumbnail in the library.
+    - assets/images/
