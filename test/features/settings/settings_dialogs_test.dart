@@ -90,7 +90,9 @@ void main() {
   });
 
   group('showCreditsDialog', () {
-    testWidgets('keeps the legal bit short and friendly', (tester) async {
+    testWidgets('shows license details and opens Flutter LicensePage', (
+      tester,
+    ) async {
       await openDialog(tester, showCreditsDialog);
 
       expect(find.text('Licenses & Credits'), findsOneWidget);
@@ -99,9 +101,14 @@ void main() {
         find.textContaining('Stories belong to their authors'),
         findsOneWidget,
       );
-      expect(find.textContaining('MIT licensed'), findsOneWidget);
+      expect(find.textContaining('MIT License'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
-      expect(find.text('Open-source licenses'), findsNothing);
+      expect(find.text('Open-source licenses'), findsOneWidget);
+
+      await tester.tap(find.text('Open-source licenses'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LicensePage), findsOneWidget);
     });
   });
 }

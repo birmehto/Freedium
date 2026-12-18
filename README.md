@@ -26,7 +26,7 @@ The **Freedium Android app** is a free, open-source (FOSS) reader built with Flu
 ## Features
 
 - **Open Medium links anywhere** — paste, use Android Share, or open `medium.com` links directly; strips tracking parameters (`utm_*`, `fbclid`, etc.) automatically.
-- **5-mirror automatic failover** — cycles across Freedium, Freedium Web, Freedium (backup), Archive.ph, and Archive.is (`archive.today`) with health tracking so down mirrors step aside.
+- **5-mirror automatic failover** — cycles across Freedium, Freedium Web, Scribe, Archive.ph, and Archive.is (`archive.today`) with health tracking so down mirrors step aside.
 - **Save Medium articles offline** — favorite any story to store its text locally in SQLite for offline reading, with instant search and clean titles.
 - **Customizable typography** — 5 themes (System, Light, Dark, Sepia, OLED), 4 fonts (System, Georgia, Inter, Merriweather), and 12–28 px sizing with live preview.
 - **Private & verified FOSS** — only `INTERNET` and `ACCESS_NETWORK_STATE` permissions, bundled offline fonts, no analytics or Play services (enforced by [`scripts/check_foss.sh`](scripts/check_foss.sh)).

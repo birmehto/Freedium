@@ -100,19 +100,37 @@ void showCreditsDialog(BuildContext context) {
         width: double.maxFinite,
         child: SingleChildScrollView(
           child: Text(
-            '$label — made by Bir Mehto, MIT licensed, and held together with '
-            'open source and coffee.\n\n'
+            '$label\n'
+            'Copyright © 2025–2026 Bir Mehto · MIT License.\n\n'
+            'Fonts & Icons\n'
+            '• Source Serif 4 — Adobe (SIL OFL 1.1)\n'
+            '• Inter — The Inter Project Authors (SIL OFL 1.1)\n'
+            '• Lucide Icons — Lucide contributors (MIT)\n\n'
+            'Disclaimer\n'
             'Not affiliated with, endorsed by, or connected to Medium. '
-            'Stories belong to their authors — we just hold the door '
-            'open.\n\n'
+            'Stories belong to their authors and load from independent '
+            'third-party mirrors.\n\n'
+            'Privacy\n'
             'No ads, no analytics, no accounts — your reading stays on your '
-            'phone. Nosy strangers get nothing.',
+            'device.',
             style: Theme.of(dialogContext).textTheme.bodyMedium
                 ?.copyWith(color: AppTheme.muted(dialogContext), height: 1.5),
           ),
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(dialogContext).pop();
+            showLicensePage(
+              context: context,
+              applicationName: 'Freedium',
+              applicationVersion: version.isEmpty ? null : version,
+              applicationLegalese: '© 2025–2026 Bir Mehto · MIT License',
+            );
+          },
+          child: const Text('Open-source licenses'),
+        ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: const Text('Close'),

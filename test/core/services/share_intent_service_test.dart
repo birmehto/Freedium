@@ -51,6 +51,20 @@ void main() {
       expect(service.incomingUrl.value, isNull);
     });
 
+    test('ignores a non-Medium URL', () {
+      service.handleShare('https://example.com/some-post');
+
+      expect(service.incomingUrl.value, isNull);
+      expect(preferences.lastSharedUrl, isNull);
+    });
+
+    test('ignores a bare Medium homepage', () {
+      service.handleShare('https://medium.com/');
+
+      expect(service.incomingUrl.value, isNull);
+      expect(preferences.lastSharedUrl, isNull);
+    });
+
     // The bug this guards: Android keeps the intent that started a task on that
     // task and hands it back as the "initial" intent on every relaunch, so
     // coming back to the app re-opened the article instead of showing Home.

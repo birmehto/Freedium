@@ -3,6 +3,20 @@ import 'package:material_ui/material_ui.dart' show TextEditingController;
 
 import '../../../core/controllers/app_controllers.dart';
 import '../../../core/models/favorite_article.dart';
+import '../../../core/providers/service_providers.dart';
+
+/// URLs that currently have an offline HTML copy stored in the article cache.
+///
+/// Re-queries whenever the library or cached item count changes so subtle
+/// offline-ready indicators stay accurate without polling.
+final cachedArticleUrlsProvider = FutureProvider<Set<String>>((ref) {
+  ref.watch(libraryControllerProvider);
+  final cache = ref.watch(storageServiceProvider).cache;
+  void onCacheChanged() => ref.invalidateSelf();
+  cache.cachedCount.addListener(onCacheChanged);
+  ref.onDispose(() => cache.cachedCount.removeListener(onCacheChanged));
+  return cache.cachedUrls();
+});
 
 class FavoritesState {
   const FavoritesState({this.searchQuery = '', this.dismissEpoch = 0});

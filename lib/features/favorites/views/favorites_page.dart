@@ -25,6 +25,8 @@ class FavoritesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(libraryControllerProvider);
+    final cachedUrls =
+        ref.watch(cachedArticleUrlsProvider).value ?? const <String>{};
     final favoritesState = ref.watch(favoritesControllerProvider);
     final controller = ref.read(favoritesControllerProvider.notifier);
     final list = controller.filteredFavorites;
@@ -123,6 +125,7 @@ class FavoritesPage extends ConsumerWidget {
                       // Bumped when a swipe is cancelled so every row is rebuilt
                       // in place instead of leaving a hole in the list.
                       key: ValueKey(favoritesState.dismissEpoch),
+                      addAutomaticKeepAlives: false,
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                       itemCount: list.length,
                       separatorBuilder: (_, _) =>
@@ -146,6 +149,9 @@ class FavoritesPage extends ConsumerWidget {
                           onDismissed: (_) {},
                           child: FavoriteTile(
                             item: item,
+                            hasOfflineCopy: cachedUrls.contains(
+                              item.url.trim(),
+                            ),
                             onTap: () => pushPage(
                               ArticlePage(
                                 request: ArticleRequest(url: item.url),

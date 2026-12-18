@@ -5,16 +5,14 @@ import 'package:flutter/gestures.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/reader/reader_theme.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_log.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../../../core/widgets/app_snackbar.dart';
-
-/// Schemes safe to hand off to an external app (email, dialer, SMS).
-const Set<String> _externalSchemes = {'mailto', 'tel', 'sms'};
+import '../widgets/reader_webview_config.dart';
 
 /// Lightweight in-app browser for links tapped inside an article.
 ///
@@ -48,6 +46,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   String _errorMessage = '';
+  String? _finishedUrl;
 
   @override
   void initState() {
@@ -60,20 +59,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
       onPermissionRequest: (request) => unawaited(request.deny()),
     );
 
-    unawaited(controller.setJavaScriptMode(JavaScriptMode.unrestricted));
-    unawaited(controller.enableZoom(true));
-    unawaited(controller.setOverScrollMode(WebViewOverScrollMode.never));
-    unawaited(
-      controller.setOnJavaScriptAlertDialog((_) => Future<void>.value()),
-    );
-    unawaited(
-      controller.setOnJavaScriptConfirmDialog((_) => Future<bool>.value(false)),
-    );
-    unawaited(
-      controller.setOnJavaScriptTextInputDialog(
-        (_) => Future<String>.value(''),
-      ),
-    );
+    configureSafeWebView(controller, enableZoom: true);
     unawaited(
       controller.setNavigationDelegate(
         NavigationDelegate(
@@ -123,7 +109,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
       return NavigationDecision.navigate;
     }
 
-    if (_externalSchemes.contains(scheme)) {
+    if (ExternalLauncher.isExternalScheme(scheme)) {
       unawaited(_openExternally(request.url));
     }
 
@@ -131,6 +117,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   }
 
   void _onPageStarted(String url) {
+    _finishedUrl = null;
     if (!mounted) return;
     setState(() {
       _currentUrl = url;
@@ -156,6 +143,8 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   }
 
   Future<void> _onPageFinished(String url) async {
+    if (_finishedUrl == url) return;
+    _finishedUrl = url;
     await _installPopupGuard();
     String? title;
     bool canGoBack = false;
@@ -238,17 +227,11 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   }
 
   Future<void> _openExternally([String? target]) async {
-    final raw = target ?? _currentUrl;
-    final uri = Uri.tryParse(raw);
-    if (uri == null) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (error) {
-      appLog(
-        'Could not open $raw externally: $error',
-        name: 'InAppBrowser',
-        level: LogLevel.warning,
-      );
+    final opened = await ExternalLauncher.open(
+      target ?? _currentUrl,
+      logName: 'InAppBrowser',
+    );
+    if (!opened) {
       AppSnackbar.message('No app available to open this link');
     }
   }

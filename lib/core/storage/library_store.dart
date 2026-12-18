@@ -17,6 +17,7 @@ class LibraryStore {
   final KeyValueStore _store;
 
   List<FavoriteArticle> _favorites = const [];
+  Map<String, dynamic>? _metaCache;
   bool _loaded = false;
 
   /// Favorites, most recently added first.
@@ -57,7 +58,7 @@ class LibraryStore {
   }
 
   ArticleMeta? metaFor(String url) {
-    final raw = _rawMeta()[url.trim()];
+    final raw = _metaMap()[url.trim()];
     if (raw is! Map) return null;
     return ArticleMeta.fromJson(Map<String, dynamic>.from(raw));
   }
@@ -68,7 +69,7 @@ class LibraryStore {
     final key = url.trim();
     if (key.isEmpty) return;
 
-    final current = Map<String, dynamic>.from(_rawMeta())
+    final current = _metaMap()
       ..remove(key)
       ..[key] = meta.toJson();
 
@@ -83,7 +84,7 @@ class LibraryStore {
     final key = url.trim();
     if (key.isEmpty) return;
 
-    final current = Map<String, dynamic>.from(_rawMeta());
+    final current = _metaMap();
     if (current.remove(key) == null) return;
 
     await _store.write(metaKey, current);
@@ -94,10 +95,17 @@ class LibraryStore {
     await _store.write(favoritesKey, [for (final item in next) item.toJson()]);
   }
 
-  Map<String, dynamic> _rawMeta() {
+  Map<String, dynamic> _metaMap() {
     _ensureLoaded();
+    final cached = _metaCache;
+    if (cached != null) return cached;
+
     final raw = _store.read(metaKey);
-    return raw is Map ? Map<String, dynamic>.from(raw) : {};
+    final map = raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : <String, dynamic>{};
+    _metaCache = map;
+    return map;
   }
 
   /// Hydrates from the already in-memory key-value store on first access.

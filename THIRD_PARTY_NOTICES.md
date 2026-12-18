@@ -43,7 +43,7 @@ Freedium is **not affiliated with, endorsed by, or connected to Medium**. It
 does not host, mirror, or re-publish articles; it only renders pages served by
 publicly available community readers:
 
-- Freedium Mirror, Freedium Web and Freedium backup
+- Freedium Mirror, Freedium Web and Scribe
 - Archive.ph and Archive.is
 
 Stories, images, trademarks and other content remain the property of their

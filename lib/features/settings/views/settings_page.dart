@@ -15,6 +15,11 @@ import '../widgets/settings_dialogs.dart';
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
+  /// Cached once so `build()` never allocates the mirror catalog on rebuilds.
+  static final Map<String, String> _mirrorNames = {
+    for (final mirror in MirrorCatalog.createDefaults()) mirror.id: mirror.name,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
@@ -25,10 +30,7 @@ class SettingsPage extends ConsumerWidget {
     final mirrorId = settings.preferredMirror;
     final mirrorName = mirrorId == null
         ? 'Auto'
-        : MirrorCatalog.createDefaults()
-              .where((mirror) => mirror.id == mirrorId)
-              .map((mirror) => mirror.name)
-              .firstWhere((_) => true, orElse: () => mirrorId);
+        : (_mirrorNames[mirrorId] ?? mirrorId);
 
     return Scaffold(
       backgroundColor: AppTheme.paper(context),

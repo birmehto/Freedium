@@ -84,4 +84,38 @@ void main() {
       );
     });
   });
+
+  group('unwrapRedirectUrl', () {
+    test('extracts destination from common outbound redirectors', () {
+      expect(
+        unwrapRedirectUrl(
+          'https://medium.com/r/?url=https%3A%2F%2Fgithub.com%2Fflutter%2Fflutter',
+        ),
+        'https://github.com/flutter/flutter',
+      );
+      expect(
+        unwrapRedirectUrl(
+          'https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fpost',
+        ),
+        'https://example.com/post',
+      );
+      expect(
+        unwrapRedirectUrl(
+          'https://www.google.com/url?q=https%3A%2F%2Fflutter.dev%2Fdocs',
+        ),
+        'https://flutter.dev/docs',
+      );
+    });
+
+    test('leaves direct and unsafe targets unchanged', () {
+      expect(
+        unwrapRedirectUrl('https://github.com/birmehto/Freedium'),
+        'https://github.com/birmehto/Freedium',
+      );
+      expect(
+        unwrapRedirectUrl('https://medium.com/r/?url=javascript%3Aalert(1)'),
+        'https://medium.com/r/?url=javascript%3Aalert(1)',
+      );
+    });
+  });
 }

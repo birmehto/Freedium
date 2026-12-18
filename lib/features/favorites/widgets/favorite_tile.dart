@@ -16,12 +16,14 @@ class FavoriteTile extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.onDelete,
+    this.hasOfflineCopy = false,
     super.key,
   });
 
   final FavoriteArticle item;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final bool hasOfflineCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -50,12 +52,29 @@ class FavoriteTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    _meta(item),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: muted),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _meta(item),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: muted),
+                        ),
+                      ),
+                      if (hasOfflineCopy) ...[
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: 'Available offline',
+                          child: Icon(
+                            LucideIcons.check,
+                            size: 12,
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),

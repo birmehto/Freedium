@@ -1,7 +1,7 @@
 AntiFeatures:
   NonFreeNet:
     en-US: Loads Medium articles through third-party public mirrors (Freedium Mirror,
-      Freedium Web, Freedium backup, Archive.ph, and Archive.is), which are external
+      Freedium Web, Scribe, Archive.ph, and Archive.is), which are external
       non-free network services.
   TetheredNet:
     en-US: Uses a built-in catalog of five public mirror endpoints without custom

@@ -78,7 +78,11 @@ class ShareIntentService {
   /// a fresh request even when it carries the same URL.
   void handleShare(String? text, {bool fromLaunchIntent = false}) {
     final url = ArticleUrl.normalize(ArticleUrl.extractFirstUrl(text));
-    if (url == null) return;
+    if (url == null || !ArticleUrl.isMedium(url)) return;
+
+    // Match DeepLinkService: ignore bare homepages like `https://medium.com/`.
+    final path = Uri.tryParse(url)?.pathSegments ?? const <String>[];
+    if (!path.any((segment) => segment.isNotEmpty)) return;
 
     if (fromLaunchIntent && _preferences.lastSharedUrl == url) {
       appLog('Ignoring a re-delivered share', name: 'ShareIntent');

@@ -475,10 +475,12 @@ class ArticleController extends Notifier<ArticleState> {
 
   Future<ArticleMeta?> _extractMetadata() async {
     final controller = webViewController;
-    if (_disposed || controller == null) return null;
+    final targetUrl = state.originalUrl;
+    if (_disposed || controller == null || targetUrl.isEmpty) return null;
 
     try {
       final result = await _readJsString(controller, ReaderTheme.extractMetaJs);
+      if (_disposed || targetUrl != state.originalUrl) return null;
       if (result == null || result.isEmpty) return null;
 
       final meta = ArticleMeta.fromJson(
@@ -494,10 +496,7 @@ class ArticleController extends Notifier<ArticleState> {
         readingTime: meta.readingTimeMinutes,
         publishedAt: meta.publishedAt,
       );
-      await ref
-          .read(storageServiceProvider)
-          .library
-          .cacheMeta(state.originalUrl, meta);
+      await ref.read(storageServiceProvider).library.cacheMeta(targetUrl, meta);
       return meta;
     } catch (error) {
       appLog(

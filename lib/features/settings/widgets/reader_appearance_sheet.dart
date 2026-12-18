@@ -140,22 +140,30 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
                   const _SectionLabel('Typeface'),
-                  const SizedBox(height: 4),
-                  for (final family in _families) ...[
-                    _FontRow(
-                      family: family,
-                      selected: settings.fontFamily == family,
-                      previewBackground: previewBackground,
-                      previewText: previewText,
-                      onTap: () => controller.update(
-                        settings.copyWith(fontFamily: family),
-                      ),
+                  const SizedBox(height: 12),
+                  // Single horizontal pill strip saves ~190 px over 4 stacked
+                  // rows so Theme, Typeface, and Text size stay above the fold.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _families.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          _FontChip(
+                            family: _families[i],
+                            selected: settings.fontFamily == _families[i],
+                            previewBackground: previewBackground,
+                            previewText: previewText,
+                            onTap: () => controller.update(
+                              settings.copyWith(fontFamily: _families[i]),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    if (family != _families.last)
-                      Divider(height: 1, color: rule),
-                  ],
+                  ),
                   const SizedBox(height: 24),
                   Row(
                     children: [
@@ -280,9 +288,10 @@ class _ThemeChip extends StatelessWidget {
   }
 }
 
-/// A font choice rendered in the font it selects, so the name is a preview.
-class _FontRow extends StatelessWidget {
-  const _FontRow({
+/// Compact horizontal typeface chip matching `_ThemeChip`, showing a tiny
+/// `Aa` sample in the target font next to its name.
+class _FontChip extends StatelessWidget {
+  const _FontChip({
     required this.family,
     required this.selected,
     required this.previewBackground,
@@ -292,9 +301,6 @@ class _FontRow extends StatelessWidget {
 
   final String family;
   final bool selected;
-
-  /// The reader's own paper and ink, so the sample reads exactly as the
-  /// article will.
   final Color previewBackground;
   final Color previewText;
   final VoidCallback onTap;
@@ -303,6 +309,7 @@ class _FontRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = AppTheme.ink(context);
     final muted = AppTheme.muted(context);
+    final rule = AppTheme.rule(context);
 
     return MergeSemantics(
       child: Semantics(
@@ -310,21 +317,25 @@ class _FontRow extends StatelessWidget {
         button: true,
         child: InkResponse(
           onTap: onTap,
-          child: SizedBox(
-            height: 60,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: selected ? ink : rule),
+              borderRadius: BorderRadius.circular(999),
+            ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 44,
-                  height: 40,
+                  width: 22,
+                  height: 22,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: previewBackground,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: selected
-                          ? previewText.withValues(alpha: 0.55)
-                          : ink.withValues(alpha: 0.12),
+                      color: previewText.withValues(alpha: 0.22),
                     ),
                   ),
                   child: Text(
@@ -332,26 +343,22 @@ class _FontRow extends StatelessWidget {
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontFamily: _fontFamily(family),
-                      fontSize: 20,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: previewText,
                     ),
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    family,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: selected ? ink : muted,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                Text(
+                  family,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: selected ? ink : muted),
                 ),
-                if (selected)
-                  Icon(LucideIcons.check, size: 18, color: ink)
-                else
-                  const SizedBox(width: 18),
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Icon(LucideIcons.check, size: 14, color: ink),
+                ],
               ],
             ),
           ),
@@ -362,8 +369,6 @@ class _FontRow extends StatelessWidget {
 
   static String? _fontFamily(String family) => switch (family) {
     'System' => null,
-    // Inter ships with the app; the rest resolve from the device, exactly as
-    // the reader's stylesheet asks for them.
     'Inter' => GoogleFonts.inter().fontFamily,
     _ => family,
   };

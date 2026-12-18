@@ -28,6 +28,37 @@ enum ReaderLinkAction {
   block,
 }
 
+/// Unwraps common outbound redirect links (`medium.com/r/?url=...`,
+/// `l.facebook.com/l.php?u=...`, `google.com/url?q=...`) so tapped links open
+/// directly at their destination in the in-app browser.
+@visibleForTesting
+String unwrapRedirectUrl(String rawUrl) {
+  final uri = Uri.tryParse(rawUrl);
+  if (uri == null) return rawUrl;
+
+  final host = uri.host.toLowerCase();
+  final path = uri.path.toLowerCase();
+  String? target;
+
+  if ((host == 'medium.com' || host.endsWith('.medium.com')) &&
+      (path == '/r' || path == '/r/')) {
+    target = uri.queryParameters['url'];
+  } else if (host == 'l.facebook.com' || host == 'lm.facebook.com') {
+    target = uri.queryParameters['u'];
+  } else if ((host == 'www.google.com' || host == 'google.com') &&
+      path == '/url') {
+    target = uri.queryParameters['q'] ?? uri.queryParameters['url'];
+  }
+
+  if (target == null || target.isEmpty) return rawUrl;
+  final decoded = Uri.tryParse(target);
+  if (decoded == null) return rawUrl;
+  final scheme = decoded.scheme.toLowerCase();
+  return (scheme == 'http' || scheme == 'https') && decoded.host.isNotEmpty
+      ? decoded.toString()
+      : rawUrl;
+}
+
 /// Classifies a navigation target from the article WebView.
 ///
 /// Exposed for unit tests so routing rules stay verified without a device.
@@ -182,8 +213,11 @@ class _ArticleWebViewState extends State<ArticleWebView> {
   /// in-app browser, hands `mailto:`/`tel:`/`sms:` to the OS, and blocks
   /// unsafe schemes.
   NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    final targetUrl = request.isMainFrame
+        ? unwrapRedirectUrl(request.url)
+        : request.url;
     final action = classifyReaderLink(
-      request.url,
+      targetUrl,
       allowedHosts: _controller.allowedNavigationHosts,
       isMainFrame: request.isMainFrame,
     );
@@ -192,10 +226,10 @@ class _ArticleWebViewState extends State<ArticleWebView> {
       case ReaderLinkAction.navigate:
         return NavigationDecision.navigate;
       case ReaderLinkAction.openInApp:
-        unawaited(_openInApp(request.url));
+        unawaited(_openInApp(targetUrl));
         return NavigationDecision.prevent;
       case ReaderLinkAction.openExternal:
-        unawaited(_openExternally(request.url));
+        unawaited(_openExternally(targetUrl));
         return NavigationDecision.prevent;
       case ReaderLinkAction.block:
         return NavigationDecision.prevent;

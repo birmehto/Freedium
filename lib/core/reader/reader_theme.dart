@@ -848,6 +848,7 @@ $hostModeSyncJs
       if (early) early.remove();
 
       var style = document.getElementById(${jsonEncode(customCssId)});
+      var hadStyle = !!style;
       if (!style) {
         style = document.createElement('style');
         style.id = ${jsonEncode(customCssId)};
@@ -858,10 +859,9 @@ $hostModeSyncJs
       if (style.textContent !== nextCss) {
         style.textContent = nextCss;
 
-        // Force a layout recalculation so the new overflow and height rules
-        // take effect on first load; the WebView otherwise keeps the previous
-        // metrics until something else dirties the tree.
-        if (document.body) void document.body.offsetHeight;
+        // Only force a synchronous reflow on first insert so theme and
+        // font-size slider drags stay free of forced layout flushes.
+        if (!hadStyle && document.body) void document.body.offsetHeight;
       }
     }
   } catch (e) {
@@ -1269,6 +1269,7 @@ $hostModeSyncJs
         opacity: 0.72 !important;
         transform-origin: left center !important;
         transform: scaleX(0);
+        will-change: transform !important;
         pointer-events: none !important;
         z-index: 2147483647 !important;
       }
@@ -1332,6 +1333,7 @@ $hostModeSyncJs
 
       figure {
         margin: ${m.paragraphSpacing}em 0 0 !important;
+        contain: layout style !important;
       }
 
       figcaption {
@@ -1637,6 +1639,11 @@ $hostModeSyncJs
       table,
       .overflow-x-auto {
         max-width: 100% !important;
+      }
+
+      pre,
+      table {
+        contain: layout style !important;
       }
       ${family.isEmpty ? '' : '''
 

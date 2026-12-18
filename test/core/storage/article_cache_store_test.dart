@@ -55,6 +55,7 @@ void main() {
       expect(cached?.domain, 'medium.com');
       expect(cached?.wordCount, 1200);
       expect(await cache.contains(url), isTrue);
+      expect(await cache.cachedUrls(), {url});
     });
 
     test('saveWithMeta carries the extracted metadata', () async {
@@ -267,6 +268,57 @@ void main() {
 
       expect(await cache.contains(url), isTrue);
       expect(cache.cachedCount.value, 1);
+    });
+
+    test('eviction loops across multiple batches of small rows', () async {
+      // Seed 10 small unpinned rows directly so a single 8-row eviction batch
+      // cannot free enough bytes; the follow-up save must run a second pass.
+      const smallSize = 100 * 1024;
+      final smallHtml = 'x' * smallSize;
+      for (var i = 0; i < 10; i++) {
+        await database
+            .into(database.cachedArticles)
+            .insert(
+              CachedArticlesCompanion.insert(
+                url: 'https://medium.com/small-$i',
+                html: smallHtml,
+                savedAt: DateTime.utc(2026, 1, 1 + i),
+              ),
+            );
+      }
+
+      // Add 11 full-size rows (22 MB) so total is 23 MB on disk; the next 2 MB
+      // write pushes the total to 25 MB, requiring > 10 small rows (1 MB) ->
+      // across 2 eviction passes of batch size 8.
+      const bigSize = ArticleCacheStore.maxArticleBytes;
+      final bigHtml = 'x' * bigSize;
+      for (var i = 0; i < 11; i++) {
+        await database
+            .into(database.cachedArticles)
+            .insert(
+              CachedArticlesCompanion.insert(
+                url: 'https://medium.com/big-$i',
+                html: bigHtml,
+                savedAt: DateTime.utc(2026, 2, 1 + i),
+              ),
+            );
+      }
+
+      await cache.refreshTotals();
+      expect(cache.cachedBytes.value, 10 * smallSize + 11 * bigSize);
+
+      await cache.save(url: 'https://medium.com/trigger', html: bigHtml);
+
+      expect(
+        cache.cachedBytes.value,
+        lessThanOrEqualTo(ArticleCacheStore.maxCacheBytes),
+      );
+      expect(await cache.contains('https://medium.com/trigger'), isTrue);
+      expect(await cache.contains('https://medium.com/small-0'), isFalse);
+      expect(await cache.contains('https://medium.com/small-9'), isFalse);
+      // Dropping all 10 small rows lands exactly on the 24 MB budget, so the
+      // oldest full-size article is spared.
+      expect(await cache.contains('https://medium.com/big-0'), isTrue);
     });
   });
 

@@ -18,6 +18,7 @@ void main() {
 
   Widget buildTile({
     required FavoriteArticle item,
+    bool hasOfflineCopy = false,
     VoidCallback? onTap,
     VoidCallback? onDelete,
   }) {
@@ -25,6 +26,7 @@ void main() {
       child: Scaffold(
         body: FavoriteTile(
           item: item,
+          hasOfflineCopy: hasOfflineCopy,
           onTap: onTap ?? () {},
           onDelete: onDelete ?? () {},
         ),
@@ -76,6 +78,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(deletes, 1);
+    });
+
+    testWidgets('shows an offline indicator when a copy is cached', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTile(item: article(), hasOfflineCopy: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Available offline'), findsOneWidget);
+
+      await tester.pumpWidget(buildTile(item: article()));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Available offline'), findsNothing);
     });
   });
 }
