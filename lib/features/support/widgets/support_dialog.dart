@@ -96,6 +96,7 @@ void showSupportDialog(BuildContext context) {
                     subtitle: 'Keep the app free & ad-free',
                     tint: accent,
                     iconColor: accent,
+                    animateIcon: true,
                     onTap: () => choose(controller.buyCoffee),
                   ),
                   Divider(height: 1, color: rule),
@@ -152,6 +153,7 @@ class _SupportRow extends StatelessWidget {
     required this.tint,
     required this.iconColor,
     required this.onTap,
+    this.animateIcon = false,
   });
 
   final IconData icon;
@@ -160,6 +162,9 @@ class _SupportRow extends StatelessWidget {
   final Color tint;
   final Color iconColor;
   final VoidCallback onTap;
+
+  /// Gives the leading icon a gentle idle float (used for the coffee cup).
+  final bool animateIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +184,9 @@ class _SupportRow extends StatelessWidget {
                 color: tint.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(icon, size: 19, color: iconColor),
+              child: animateIcon
+                  ? _FloatingIcon(icon: icon, color: iconColor)
+                  : Icon(icon, size: 19, color: iconColor),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -207,6 +214,51 @@ class _SupportRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A leading icon that drifts gently up and down, so the coffee cup reads as
+/// alive without drawing the eye away from the copy.
+class _FloatingIcon extends StatefulWidget {
+  const _FloatingIcon({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  State<_FloatingIcon> createState() => _FloatingIconState();
+}
+
+class _FloatingIconState extends State<_FloatingIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat(reverse: true);
+
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeInOut,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, -1.8 * _t.value),
+          child: Transform.scale(scale: 1 + 0.04 * _t.value, child: child),
+        );
+      },
+      child: Icon(widget.icon, size: 19, color: widget.color),
     );
   }
 }

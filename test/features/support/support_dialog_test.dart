@@ -24,6 +24,14 @@ void main() {
     spy = _SpySupportController();
   });
 
+
+  /// The dialog's coffee icon animates forever, so a real settle would never
+  /// happen; pumping fixed frames is enough for the dialog to appear or pop.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   Future<void> openDialog(WidgetTester tester) async {
     await tester.pumpWidget(
       wrapTestApp(
@@ -40,7 +48,7 @@ void main() {
     );
 
     await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   group('showSupportDialog', () {
@@ -58,7 +66,7 @@ void main() {
       await openDialog(tester);
 
       await tester.tap(find.text('Buy me a coffee'));
-      await tester.pumpAndSettle();
+      await settle(tester);
 
       expect(spy.coffeeCalls, 1);
       expect(find.text('Buy me a coffee'), findsNothing);
@@ -68,7 +76,7 @@ void main() {
       await openDialog(tester);
 
       await tester.tap(find.text('Not now, I’m reading'));
-      await tester.pumpAndSettle();
+      await settle(tester);
 
       expect(spy.coffeeCalls, 0);
       expect(find.text('Buy me a coffee'), findsNothing);
