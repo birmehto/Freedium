@@ -253,7 +253,8 @@ class ArticleController extends Notifier<ArticleState> {
 
   void setWebViewController(WebViewController controller) {
     webViewController = controller;
-    injectCustomCSS();
+    // Styles are injected on page start/finish; injecting here would run
+    // against about:blank before loadRequest() starts.
   }
 
   /// Releases [view] when the page that owned it is popped.

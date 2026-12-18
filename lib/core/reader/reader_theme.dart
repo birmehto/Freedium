@@ -377,10 +377,12 @@ abstract final class ReaderTheme {
   }
 
   function readerIsDark() {
-    var scheme = getComputedStyle(document.documentElement).colorScheme || '';
+    var scheme = (
+      getComputedStyle(document.documentElement).colorScheme || ''
+    ).toLowerCase();
 
-    if (scheme === 'dark') return true;
-    if (scheme === 'light') return false;
+    if (scheme.indexOf('dark') !== -1) return true;
+    if (scheme.indexOf('light') !== -1) return false;
 
     /* Only reached if the stylesheet has not been applied yet. */
     return !!(
@@ -519,6 +521,7 @@ abstract final class ReaderTheme {
     return '''
 (function() {
   var id = ${jsonEncode(_earlyCssId)};
+  var finalId = ${jsonEncode(customCssId)};
   var css = ${jsonEncode(css)};
   var tries = 0;
 
@@ -528,7 +531,10 @@ abstract final class ReaderTheme {
     // losing the stylesheet to a swallowed exception.
     var root = document.head || document.documentElement;
     if (!root) return false;
-    if (document.getElementById(id)) return true;
+    // Never re-add the temporary sheet after the final stylesheet landed.
+    if (document.getElementById(finalId) || document.getElementById(id)) {
+      return true;
+    }
 
     try {
       var style = document.createElement('style');
@@ -539,9 +545,17 @@ abstract final class ReaderTheme {
     return true;
   }
 
+  if (window.__freediumEarlyTimer) {
+    clearInterval(window.__freediumEarlyTimer);
+    window.__freediumEarlyTimer = 0;
+  }
+
   if (!apply()) {
-    var timer = setInterval(function () {
-      if (apply() || ++tries > 100) clearInterval(timer);
+    window.__freediumEarlyTimer = setInterval(function () {
+      if (apply() || ++tries > 100) {
+        clearInterval(window.__freediumEarlyTimer);
+        window.__freediumEarlyTimer = 0;
+      }
     }, 10);
   }
 })();
@@ -580,7 +594,15 @@ $hostModeSyncJs
 (function () {
   'use strict';
 
+  var INSTALLED = '__freediumPopupGuard';
+  if (window[INSTALLED]) return;
+  window[INSTALLED] = true;
+
   function closest(el, selector) {
+    // Click targets can be text nodes (e.g. inside an <a>); start from the
+    // nearest element so link detection never silently misses a tap.
+    if (el && el.nodeType !== 1) el = el.parentElement;
+
     while (el && el.nodeType === 1) {
       if (el.matches && el.matches(selector)) {
         return el;
@@ -590,6 +612,11 @@ $hostModeSyncJs
     }
 
     return null;
+  }
+
+  function isNewWindowTarget(target) {
+    var t = (target || '').toLowerCase();
+    return t !== '' && t !== '_self' && t !== '_parent' && t !== '_top';
   }
 
   try {
@@ -606,10 +633,20 @@ $hostModeSyncJs
     'click',
     function (event) {
       var link = closest(event.target, 'a');
+      if (!link) return;
 
-      if (link && link.target === '_blank') {
+      var href = link.href || link.getAttribute('href') || '';
+      var base = document.querySelector('base[target]');
+      var effectiveTarget = link.getAttribute('target') || (base ? base.getAttribute('target') : '');
+
+      if (isNewWindowTarget(effectiveTarget)) {
+        // Prevent onCreateWindow popups, then navigate in the same frame so
+        // the WebView delegate can open the link in the in-app browser.
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (/^(https?:|mailto:|tel:|sms:)/i.test(href)) {
+          window.location.assign(href);
+        }
       }
     },
     true,
@@ -659,7 +696,7 @@ $hostModeSyncJs
    * ("Story - Freedium"), so a fallback to document.title would show that
    * suffix in the library and in the delete dialog.
    */
-  title = (title || '').replace(/\s*[|\u2013\u2014-]\s*Freedium(\s+Web)?\s*$/i, '').trim();
+  title = (title || '').replace(/\s*[|\u2013\u2014-]\s*Freedium(\s+(?:Web|Mirror))?\s*$/i, '').trim();
 
   var author = pick([
     'meta[name="author"]',
@@ -782,6 +819,11 @@ $hostModeSyncJs
     if (!root) {
       status = 'retry';
     } else {
+      if (window.__freediumEarlyTimer) {
+        clearInterval(window.__freediumEarlyTimer);
+        window.__freediumEarlyTimer = 0;
+      }
+
       var early = document.getElementById(${jsonEncode(_earlyCssId)});
       if (early) early.remove();
 
@@ -806,6 +848,29 @@ $hostModeSyncJs
     status = 'error';
   }
 
+  // Promote lazy-loaded images whose real URL lives in a data-* attribute so
+  // figures render even when the mirror strips or delays the host lazy-loader.
+  if (status === 'ok') {
+    try {
+      var imgs = document.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        var src = img.getAttribute('src') || '';
+        var realSrc =
+          img.getAttribute('data-src') ||
+          img.getAttribute('data-original') ||
+          img.getAttribute('data-lazy-src') ||
+          '';
+        if (realSrc && (!src || src.indexOf('data:image/') === 0)) {
+          img.setAttribute('src', realSrc);
+        }
+        if (img.getAttribute('loading') === 'lazy') {
+          img.setAttribute('loading', 'eager');
+        }
+      }
+    } catch (e) {}
+  }
+
   // Host pages such as Medium cancel touchmove to drive their own gestures,
   // which also cancels the WebView's native scroll. A capture-phase listener
   // runs before theirs; stopping propagation there keeps the default scroll.
@@ -817,7 +882,9 @@ $hostModeSyncJs
     }, { capture: true, passive: true });
   }
 
+  if (status !== 'retry') {
 $hostModeSyncJs
+  }
 
   return status;
 })();
@@ -1120,6 +1187,11 @@ $hostModeSyncJs
         text-decoration-thickness: from-font !important;
       }
 
+      /* Keep bold, italic, and inline spans inside links in link color. */
+      article :is(a, .prose a) :not(pre, pre *, code, code *) {
+        color: inherit !important;
+      }
+
       /* ============================================================
          Selection
          ============================================================ */
@@ -1159,7 +1231,9 @@ $hostModeSyncJs
 
       article .prose :not(pre) > code,
       article code:not(pre code) {
-        display: inline-block !important;
+        display: inline !important;
+        -webkit-box-decoration-break: clone !important;
+        box-decoration-break: clone !important;
 
         background: ${isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)'} !important;
 
@@ -1258,6 +1332,9 @@ $hostModeSyncJs
 
       pre button {
         color: inherit !important;
+        background-color: ${colors.codeBackground} !important;
+        border: 1px solid ${colors.codeBorder} !important;
+        border-radius: ${m.radiusSm}px !important;
       }
 
       /* ============================================================
@@ -1434,6 +1511,16 @@ $hostModeSyncJs
       .overflow-x-auto {
         max-width: 100% !important;
       }
+      ${family.isEmpty ? '' : '''
+
+      /* Keep code readable in monospace when a serif/sans body font is active. */
+      pre,
+      code,
+      kbd,
+      samp {
+        font-family: ${_metrics.monoStack} !important;
+      }
+      '''}
     ''';
   }
 
@@ -1501,6 +1588,11 @@ class _ReaderMetrics {
 
   /// Appended to a user-chosen font so an unavailable family still renders.
   final String fallbackStack = 'system-ui, -apple-system, Roboto, sans-serif';
+
+  /// Applied to code blocks when a non-system body typeface is selected.
+  final String monoStack =
+      'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, '
+      '"Liberation Mono", monospace';
 }
 
 class _ThemeColors {

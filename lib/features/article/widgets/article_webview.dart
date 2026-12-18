@@ -1,14 +1,65 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/foundation.dart' show Factory, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/animation/app_animator.dart';
 import '../../../core/reader/reader_theme.dart';
 import '../../../core/utils/app_log.dart';
 import '../controllers/article_controller.dart';
+import '../views/in_app_browser_page.dart';
+
+/// How the reader handles a navigation request originating from the document.
+enum ReaderLinkAction {
+  /// Allow the reader WebView to load the target itself.
+  navigate,
+
+  /// Open an external `http(s)` link inside the app's own browser sheet/page.
+  openInApp,
+
+  /// Hand off non-web schemes (`mailto:`, `tel:`, `sms:`) to the OS.
+  openExternal,
+
+  /// Drop malformed or unsafe schemes (`javascript:`, `file:`, `data:`).
+  block,
+}
+
+/// Schemes handed to an external application instead of a WebView.
+const Set<String> _externalSchemes = {'mailto', 'tel', 'sms'};
+
+/// Classifies a navigation target from the article WebView.
+///
+/// Exposed for unit tests so routing rules stay verified without a device.
+@visibleForTesting
+ReaderLinkAction classifyReaderLink(
+  String url, {
+  required Set<String> allowedHosts,
+  bool isMainFrame = true,
+}) {
+  if (!isMainFrame) return ReaderLinkAction.navigate;
+
+  final uri = Uri.tryParse(url);
+  if (uri == null) return ReaderLinkAction.block;
+
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'http' || scheme == 'https') {
+    if (allowedHosts.contains(uri.host.toLowerCase())) {
+      return ReaderLinkAction.navigate;
+    }
+    return uri.host.isNotEmpty
+        ? ReaderLinkAction.openInApp
+        : ReaderLinkAction.block;
+  }
+
+  if (_externalSchemes.contains(scheme)) {
+    return ReaderLinkAction.openExternal;
+  }
+
+  return ReaderLinkAction.block;
+}
 
 /// Hosts the reader itself. Medium's desktop UA is used because the mirror
 /// backends serve the paywalled desktop layout.
@@ -50,6 +101,11 @@ class _ArticleWebViewState extends State<ArticleWebView> {
   /// would otherwise be mistaken for a dead mirror. Tracking the main-frame URL
   /// lets a subresource error be told apart from the document's own.
   String? _mainFrameUrl;
+
+  /// Tracks the URL whose `onPageFinished` work has already run for the
+  /// current navigation so duplicate Android WebView callbacks do not re-run
+  /// CSS injection, `getComputedStyle` code scans, and metadata extraction.
+  String? _finishedUrl;
 
   @override
   void initState() {
@@ -142,31 +198,39 @@ class _ArticleWebViewState extends State<ArticleWebView> {
     );
   }
 
-  /// Only the reader's own top-level navigation is redirected out; everything
-  /// inside the document is left to the page.
+  /// Routes mirror traffic inside the reader, opens article links in the
+  /// in-app browser, hands `mailto:`/`tel:`/`sms:` to the OS, and blocks
+  /// unsafe schemes.
   NavigationDecision _onNavigationRequest(NavigationRequest request) {
-    if (!request.isMainFrame) return NavigationDecision.navigate;
+    final action = classifyReaderLink(
+      request.url,
+      allowedHosts: _controller.allowedNavigationHosts,
+      isMainFrame: request.isMainFrame,
+    );
 
-    final uri = Uri.tryParse(request.url);
-    if (uri == null) return NavigationDecision.prevent;
+    switch (action) {
+      case ReaderLinkAction.navigate:
+        return NavigationDecision.navigate;
+      case ReaderLinkAction.openInApp:
+        unawaited(_openInApp(request.url));
+        return NavigationDecision.prevent;
+      case ReaderLinkAction.openExternal:
+        unawaited(_openExternally(request.url));
+        return NavigationDecision.prevent;
+      case ReaderLinkAction.block:
+        return NavigationDecision.prevent;
+    }
+  }
 
-    final scheme = uri.scheme.toLowerCase();
-    final allowed =
-        (scheme == 'http' || scheme == 'https') &&
-        _controller.allowedNavigationHosts.contains(uri.host.toLowerCase());
-
-    if (allowed) return NavigationDecision.navigate;
-
-    // A link the reader cannot follow is handed to the browser rather than
-    // dropped, which is what "prevented" would otherwise mean silently:
-    // off-site articles, and the mailto:/tel: links a writer embeds.
-    unawaited(_openExternally(request.url));
-
-    return NavigationDecision.prevent;
+  Future<void> _openInApp(String url) async {
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push<void>(AppAnimator.pageRoute(InAppBrowserPage(url: url)));
   }
 
   void _onPageStarted(String url) {
     _mainFrameUrl = url;
+    _finishedUrl = null;
     appLog('WebView.onPageStarted: url=$url');
     _controller.onPageStart(url);
     unawaited(_injectStartupScript());
@@ -196,6 +260,8 @@ class _ArticleWebViewState extends State<ArticleWebView> {
 
   void _onPageFinished(String url) {
     _mainFrameUrl = url;
+    if (_finishedUrl == url) return;
+    _finishedUrl = url;
     unawaited(_handlePageFinished(url));
   }
 
