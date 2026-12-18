@@ -115,6 +115,16 @@ void main() {
       expect(customCss, contains('font-family: "Georgia"'));
       expect(customCss, contains('ui-monospace'));
     });
+
+    test('styles reading progress, optimal measure, and inline semantics', () {
+      final css = _css();
+
+      expect(css, contains('max-width: 70ch'));
+      expect(css, contains('#freedium-read-progress'));
+      expect(css, contains('article mark'));
+      expect(css, contains('article hr'));
+      expect(css, contains('article kbd'));
+    });
   });
 
   group('font family sanitization', () {
@@ -224,9 +234,19 @@ void main() {
 
         expect(script, contains('__freediumEarlyTimer'));
         expect(script, contains('data-src'));
+        expect(script, contains('data-srcset'));
+        expect(script, contains('__freediumReadProgress'));
+        expect(script, contains('freedium-read-progress'));
         expect(script, contains("if (status !== 'retry')"));
       },
     );
+
+    test('extractArticleHtmlJs strips the reading progress bar', () {
+      expect(
+        ReaderTheme.extractArticleHtmlJs,
+        contains('#freedium-read-progress'),
+      );
+    });
   });
 
   group('metadata script', () {

@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -18,6 +17,7 @@ import '../../../core/reader/models/reader_settings.dart';
 import '../../../core/reader/reader_theme.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/utils/app_log.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../models/article_request.dart';
 
@@ -337,6 +337,8 @@ class ArticleController extends Notifier<ArticleState> {
 
   void updateProgress(double progress) {
     final value = (progress / 100).clamp(0.0, 1.0).toDouble();
+    final isBoundary = value == 0.0 || value >= 1.0;
+    if (!isBoundary && (value - state.loadingProgress).abs() < 0.02) return;
     state = state.copyWith(loadingProgress: value);
     if (value >= 1.0) _stopLoading();
   }
@@ -700,11 +702,8 @@ ${copy.html}
       );
       return;
     }
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (error) {
-      final exception = AppException.from(error, context: 'openInBrowser');
-      appLog(exception.toString(), name: 'Reader', level: LogLevel.warning);
+    final opened = await ExternalLauncher.openUri(uri, logName: 'Reader');
+    if (!opened) {
       AppSnackbar.message('No app available to open this link');
     }
   }

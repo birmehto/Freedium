@@ -60,10 +60,7 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
     final rule = AppTheme.rule(context);
     final paper = AppTheme.paper(context);
 
-    final rawTitle = state.articleTitle;
-    final displayTitle = rawTitle.length > 42
-        ? '${rawTitle.substring(0, 39)}…'
-        : rawTitle;
+    final displayTitle = state.articleTitle.trim();
 
     // At a large system text scale the title needs the whole bar, and pinning
     // the estimate next to it leaves the two touching. The estimate is a

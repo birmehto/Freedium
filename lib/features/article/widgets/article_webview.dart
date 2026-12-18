@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show Factory, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/animation/app_animator.dart';
 import '../../../core/reader/reader_theme.dart';
 import '../../../core/utils/app_log.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../controllers/article_controller.dart';
 import '../views/in_app_browser_page.dart';
+import 'reader_webview_config.dart';
 
 /// How the reader handles a navigation request originating from the document.
 enum ReaderLinkAction {
@@ -26,9 +27,6 @@ enum ReaderLinkAction {
   /// Drop malformed or unsafe schemes (`javascript:`, `file:`, `data:`).
   block,
 }
-
-/// Schemes handed to an external application instead of a WebView.
-const Set<String> _externalSchemes = {'mailto', 'tel', 'sms'};
 
 /// Classifies a navigation target from the article WebView.
 ///
@@ -54,7 +52,7 @@ ReaderLinkAction classifyReaderLink(
         : ReaderLinkAction.block;
   }
 
-  if (_externalSchemes.contains(scheme)) {
+  if (ExternalLauncher.isExternalScheme(scheme)) {
     return ReaderLinkAction.openExternal;
   }
 
@@ -151,26 +149,8 @@ class _ArticleWebViewState extends State<ArticleWebView> {
       webViewController.setBackgroundColor(ReaderTheme.hexToColor(bgHex)),
     );
 
-    unawaited(webViewController.setJavaScriptMode(JavaScriptMode.unrestricted));
+    configureSafeWebView(webViewController, enableZoom: false);
     unawaited(webViewController.setUserAgent(_readerUserAgent));
-    unawaited(webViewController.enableZoom(false));
-    // The reader is a scroller, not a bounce-scroller: the stylesheet already
-    // declares `overscroll-behavior-y: none`, and the rubber-band effect only
-    // fights the article.
-    unawaited(webViewController.setOverScrollMode(WebViewOverScrollMode.never));
-    unawaited(
-      webViewController.setOnJavaScriptAlertDialog((_) => Future<void>.value()),
-    );
-    unawaited(
-      webViewController.setOnJavaScriptConfirmDialog(
-        (_) => Future<bool>.value(false),
-      ),
-    );
-    unawaited(
-      webViewController.setOnJavaScriptTextInputDialog(
-        (_) => Future<String>.value(''),
-      ),
-    );
     unawaited(
       webViewController.setNavigationDelegate(_buildNavigationDelegate()),
     );
@@ -323,20 +303,9 @@ class _ArticleWebViewState extends State<ArticleWebView> {
         uri.replace(fragment: '').toString();
   }
 
-  /// Opens [url] outside the reader, e.g. an off-site link the user tapped.
-  Future<void> _openExternally(String url) async {
-    try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } catch (error) {
-      // Nothing on the device can handle it (or the platform refused); there is
-      // no reader-side fallback for that, so it is only logged.
-      appLog(
-        'Could not open $url: $error',
-        name: 'Reader',
-        level: LogLevel.warning,
-      );
-    }
-  }
+  /// Opens [url] outside the reader, e.g. a `mailto:`/`tel:` link.
+  Future<void> _openExternally(String url) =>
+      ExternalLauncher.open(url, logName: 'Reader');
 
   /// Turns a WebView error into a message that tells the user what to try.
   static String _describe(String description) {

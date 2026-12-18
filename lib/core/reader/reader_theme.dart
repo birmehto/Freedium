@@ -307,8 +307,22 @@ abstract final class ReaderTheme {
       { r: 255, g: 255, b: 255, a: 1 };
 
     var pending = [];
+    var lumCache = {};
     var i, j, node, style, spans, span, token, surface, fallback, keep, replace;
-    var fallbackValue;
+    var fallbackValue, tokenValue;
+
+    function cachedLuminance(key, color) {
+      if (lumCache[key] !== undefined) return lumCache[key];
+      var l = luminance(color);
+      lumCache[key] = l;
+      return l;
+    }
+
+    function fastContrast(aKey, a, bKey, b) {
+      var la = cachedLuminance(aKey, a);
+      var lb = cachedLuminance(bKey, b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
 
     /*
      * Read first and write second. Reading a computed style flushes layout and
@@ -337,7 +351,9 @@ abstract final class ReaderTheme {
       if (!surface || !fallback) continue;
 
       surface = flatten(surface, page);
-      replace = contrast(fallback, surface);
+      var surfaceKey =
+        Math.round(surface.r) + ',' + Math.round(surface.g) + ',' + Math.round(surface.b);
+      replace = fastContrast(fallbackValue, fallback, surfaceKey, surface);
 
       spans = node.querySelectorAll('span');
       for (j = 0; j < spans.length; j++) {
@@ -346,10 +362,13 @@ abstract final class ReaderTheme {
         style = getComputedStyle(span);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
 
-        token = parseColor(style.color);
+        tokenValue = style.color;
+        if (tokenValue === fallbackValue) continue;
+
+        token = parseColor(tokenValue);
         if (!token) continue;
 
-        keep = contrast(token, surface);
+        keep = fastContrast(tokenValue, token, surfaceKey, surface);
 
         /*
          * A palette that already reads is left alone. This is a legibility
@@ -778,7 +797,8 @@ $hostModeSyncJs
 
   var unwanted = clone.querySelectorAll(
     'script, style, noscript, link, iframe[src*="javascript"], ' +
-      '#custom-reader-style, #freedium-early-flash-prevention'
+      '#custom-reader-style, #freedium-early-flash-prevention, ' +
+      '#freedium-read-progress'
   );
 
   for (var i = 0; i < unwanted.length; i++) {
@@ -850,7 +870,9 @@ $hostModeSyncJs
 
   // Promote lazy-loaded images whose real URL lives in a data-* attribute so
   // figures render even when the mirror strips or delays the host lazy-loader.
-  if (status === 'ok') {
+  // Runs once per document so font-size/theme tweaks stay instant.
+  if (status === 'ok' && !window.__freediumImagesFixed) {
+    window.__freediumImagesFixed = true;
     try {
       var imgs = document.querySelectorAll('img');
       for (var i = 0; i < imgs.length; i++) {
@@ -861,13 +883,49 @@ $hostModeSyncJs
           img.getAttribute('data-original') ||
           img.getAttribute('data-lazy-src') ||
           '';
+        var realSrcset = img.getAttribute('data-srcset') || '';
         if (realSrc && (!src || src.indexOf('data:image/') === 0)) {
           img.setAttribute('src', realSrc);
+        }
+        if (realSrcset && !img.getAttribute('srcset')) {
+          img.setAttribute('srcset', realSrcset);
         }
         if (img.getAttribute('loading') === 'lazy') {
           img.setAttribute('loading', 'eager');
         }
       }
+    } catch (e) {}
+  }
+
+  // GPU-composited reading progress bar driven by a passive scroll listener
+  // and requestAnimationFrame so it never triggers layout or Dart IPC.
+  if (status === 'ok' && !window.__freediumReadProgress && document.body) {
+    window.__freediumReadProgress = true;
+    try {
+      var bar = document.getElementById('freedium-read-progress');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'freedium-read-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(bar);
+      }
+
+      var rafId = 0;
+      function updateProgress() {
+        rafId = 0;
+        var doc = document.documentElement;
+        var maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 0);
+        var ratio = maxScroll > 0 ? Math.min(Math.max(window.scrollY / maxScroll, 0), 1) : 0;
+        bar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      }
+
+      function onScroll() {
+        if (!rafId) rafId = window.requestAnimationFrame(updateProgress);
+      }
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      updateProgress();
     } catch (e) {}
   }
 
@@ -1031,6 +1089,7 @@ $hostModeSyncJs
 
       article {
         width: 100% !important;
+        max-width: 70ch !important;
         min-height: 0 !important;
 
         margin-left: auto !important;
@@ -1196,14 +1255,66 @@ $hostModeSyncJs
          Selection
          ============================================================ */
 
+      /* ============================================================
+         Reading progress bar
+         ============================================================ */
+
+      #freedium-read-progress {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 2px !important;
+        background: ${colors.link} !important;
+        opacity: 0.72 !important;
+        transform-origin: left center !important;
+        transform: scaleX(0);
+        pointer-events: none !important;
+        z-index: 2147483647 !important;
+      }
+
+      /* ============================================================
+         Selection & inline semantics
+         ============================================================ */
+
       ::selection {
         background: ${colors.selection} !important;
+      }
+
+      article mark {
+        background: ${isDark ? 'rgba(250, 204, 21, 0.22)' : 'rgba(250, 204, 21, 0.35)'} !important;
+        color: ${colors.text} !important;
+        padding: 0.05em 0.2em !important;
+        border-radius: 3px !important;
+      }
+
+      article sup,
+      article sub {
+        line-height: 0 !important;
+      }
+
+      article kbd {
+        display: inline !important;
+        padding: 0.1em 0.38em !important;
+        font-size: 0.85em !important;
+        background: ${colors.codeBackground} !important;
+        color: ${colors.text} !important;
+        border: 1px solid ${colors.codeBorder} !important;
+        border-radius: 4px !important;
+      }
+
+      article hr {
+        border: 0 !important;
+        border-top: 1px solid ${colors.quoteBar} !important;
+        margin: ${m.paragraphSpacing * 1.8}em auto !important;
+        width: 45% !important;
       }
 
       /* ============================================================
          Images / media
          ============================================================ */
 
+      picture,
       img,
       video,
       iframe {
@@ -1212,7 +1323,11 @@ $hostModeSyncJs
 
       img,
       video {
+        display: block !important;
         height: auto !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        border-radius: ${m.radiusSm}px !important;
       }
 
       figure {
@@ -1223,6 +1338,7 @@ $hostModeSyncJs
         margin-top: ${m.paragraphSpacing * 0.5}em !important;
         color: ${colors.secondaryText} !important;
         font-size: 0.85em !important;
+        text-align: center !important;
       }
 
       /* ============================================================
@@ -1330,6 +1446,10 @@ $hostModeSyncJs
         background-color: transparent !important;
       }
 
+      pre:has(button) {
+        padding-top: 42px !important;
+      }
+
       pre button {
         color: inherit !important;
         background-color: ${colors.codeBackground} !important;
@@ -1396,13 +1516,20 @@ $hostModeSyncJs
       table {
         display: block !important;
 
+        width: 100% !important;
         max-width: 100% !important;
 
         overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        border-collapse: collapse !important;
 
         box-sizing: border-box !important;
 
         color: ${colors.text} !important;
+      }
+
+      tbody tr:nth-child(even) {
+        background: ${isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.025)'} !important;
       }
 
       th,
