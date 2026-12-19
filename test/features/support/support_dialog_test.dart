@@ -24,7 +24,6 @@ void main() {
     spy = _SpySupportController();
   });
 
-
   /// The dialog's coffee icon animates forever, so a real settle would never
   /// happen; pumping fixed frames is enough for the dialog to appear or pop.
   Future<void> settle(WidgetTester tester) async {

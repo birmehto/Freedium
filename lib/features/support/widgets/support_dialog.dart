@@ -72,9 +72,7 @@ void showSupportDialog(BuildContext context) {
                             const SizedBox(height: 2),
                             Text(
                               'Free, open-source, and ad-free.',
-                              style: Theme.of(dialogContext)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(dialogContext).textTheme.bodySmall
                                   ?.copyWith(color: muted),
                             ),
                           ],
@@ -195,17 +193,14 @@ class _SupportRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: ink,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(color: ink, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: muted,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: muted),
                   ),
                 ],
               ),
