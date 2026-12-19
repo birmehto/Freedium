@@ -48,10 +48,7 @@ class FavoriteTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Row(
           children: [
-            _ArticleThumbnail(
-              url: resolvedImageUrl,
-              rule: rule,
-            ),
+            _ArticleThumbnail(url: resolvedImageUrl, rule: rule),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
