@@ -1,4 +1,4 @@
-![Freedium banner](https://raw.githubusercontent.com/birmehto/Freedium/main/screenshots/banner.jpg)
+![Freedium v1.5.0 update banner](https://raw.githubusercontent.com/birmehto/Freedium/main/screenshots/release_v1.5.0.jpg)
 
 ## ✨ What's New in v1.5.0
 
