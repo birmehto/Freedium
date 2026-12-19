@@ -10,6 +10,7 @@ Built with Flutter. No ads. No accounts. Save stories offline.
 
 [![CI](https://github.com/birmehto/Freedium/actions/workflows/ci.yml/badge.svg)](https://github.com/birmehto/Freedium/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/birmehto/Freedium?sort=semver&color=198A19)](https://github.com/birmehto/Freedium/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/birmehto/Freedium/total?label=downloads&color=198A19)](https://github.com/birmehto/Freedium/releases)
 [![License](https://img.shields.io/github/license/birmehto/Freedium)](LICENSE)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
 
