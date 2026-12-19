@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="screenshots/banner.jpg" width="680" alt="Freedium — Free Open-Source Medium Reader App for Android"/>
+<img src="screenshots/banner.jpg" width="840" alt="Freedium — Free Open-Source Medium Reader App for Android"/>
 
 # Freedium
 
@@ -11,17 +11,26 @@
 [![License](https://img.shields.io/github/license/birmehto/Freedium?label=license)](LICENSE)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
 
-<br/>
-
-<a href="https://play.google.com/store/apps/details?id=com.bir.freedium"><img src="https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white" height="40" alt="Get Freedium on Google Play"/></a>
+<a href="https://play.google.com/store/apps/details?id=com.bir.freedium"><img src="https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white" height="38" alt="Get Freedium on Google Play"/></a>
 &nbsp;
-<a href="https://github.com/birmehto/Freedium/releases/latest"><img src="https://img.shields.io/badge/Download_APK-2E8B57?style=for-the-badge&logo=android&logoColor=white" height="40" alt="Download Freedium APK for Android"/></a>
+<a href="https://github.com/birmehto/Freedium/releases/latest"><img src="https://img.shields.io/badge/Download_APK-2E8B57?style=for-the-badge&logo=android&logoColor=white" height="38" alt="Download Freedium APK for Android"/></a>
 
 </div>
 
-<br/>
+The **Freedium Android app** is a free, open-source (FOSS) Flutter reader for Medium articles — no paywalls, ads, tracking, or accounts. Paste a link, share from any app, or open `medium.com` URLs directly and save stories offline.
 
-The **Freedium Android app** is a free, open-source (FOSS) reader built with Flutter that lets you read Medium articles without a paywall, pop-ups, or clutter. Paste a link, share from any app, or tap `medium.com` URLs directly to read distraction-free and save stories offline — with no account, ads, or tracking.
+<table align="center" cellspacing="0" cellpadding="2">
+  <tr>
+    <td align="center" width="33%"><img src="screenshots/home.jpg" width="280" alt="Freedium Android home screen"/><br/><sub><b>Home</b></sub></td>
+    <td align="center" width="33%"><img src="screenshots/library.jpg" width="280" alt="Save Medium articles offline library"/><br/><sub><b>Library</b></sub></td>
+    <td align="center" width="33%"><img src="screenshots/article_reader.jpg" width="280" alt="Distraction-free Medium article reader"/><br/><sub><b>Reader</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/reader_style.jpg" width="280" alt="Adjust Freedium theme, font, and text size while reading"/><br/><sub><b>Reader Style</b></sub></td>
+    <td align="center"><img src="screenshots/reader_appearance.jpg" width="280" alt="Reader dark, sepia, and OLED themes and font settings with live preview"/><br/><sub><b>Appearance</b></sub></td>
+    <td align="center"><img src="screenshots/settings.jpg" width="280" alt="Freedium Android app settings"/><br/><sub><b>Settings</b></sub></td>
+  </tr>
+</table>
 
 ## Features
 
@@ -30,20 +39,6 @@ The **Freedium Android app** is a free, open-source (FOSS) reader built with Flu
 - **Save Medium articles offline** — favorite any story to store its text locally in SQLite for offline reading, with instant search and clean titles.
 - **Customizable typography** — 5 themes (System, Light, Dark, Sepia, OLED), 4 fonts (System, Georgia, Inter, Merriweather), and 12–28 px sizing with live preview.
 - **Private & verified FOSS** — only `INTERNET` and `ACCESS_NETWORK_STATE` permissions, bundled offline fonts, no analytics or Play services (enforced by [`scripts/check_foss.sh`](scripts/check_foss.sh)).
-
-## Screenshots
-
-<div align="center">
-
-| Home | Library | Reader |
-| :---: | :---: | :---: |
-| <img src="screenshots/home.jpg" width="210" alt="Freedium Android home screen"/> | <img src="screenshots/library.jpg" width="210" alt="Save Medium articles offline library"/> | <img src="screenshots/article_reader.jpg" width="210" alt="Distraction-free Medium article reader"/> |
-
-| Appearance | Settings | Share Integration |
-| :---: | :---: | :---: |
-| <img src="screenshots/reader_appearance.jpg" width="210" alt="Reader dark, sepia, and OLED themes and font settings"/> | <img src="screenshots/settings.jpg" width="210" alt="Freedium Android app settings"/> | <img src="screenshots/share_integration.jpg" width="210" alt="Share a Medium link directly to Freedium"/> |
-
-</div>
 
 ## FAQ
 
