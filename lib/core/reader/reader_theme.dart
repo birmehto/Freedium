@@ -307,8 +307,22 @@ abstract final class ReaderTheme {
       { r: 255, g: 255, b: 255, a: 1 };
 
     var pending = [];
+    var lumCache = {};
     var i, j, node, style, spans, span, token, surface, fallback, keep, replace;
-    var fallbackValue;
+    var fallbackValue, tokenValue;
+
+    function cachedLuminance(key, color) {
+      if (lumCache[key] !== undefined) return lumCache[key];
+      var l = luminance(color);
+      lumCache[key] = l;
+      return l;
+    }
+
+    function fastContrast(aKey, a, bKey, b) {
+      var la = cachedLuminance(aKey, a);
+      var lb = cachedLuminance(bKey, b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
 
     /*
      * Read first and write second. Reading a computed style flushes layout and
@@ -337,7 +351,9 @@ abstract final class ReaderTheme {
       if (!surface || !fallback) continue;
 
       surface = flatten(surface, page);
-      replace = contrast(fallback, surface);
+      var surfaceKey =
+        Math.round(surface.r) + ',' + Math.round(surface.g) + ',' + Math.round(surface.b);
+      replace = fastContrast(fallbackValue, fallback, surfaceKey, surface);
 
       spans = node.querySelectorAll('span');
       for (j = 0; j < spans.length; j++) {
@@ -346,10 +362,13 @@ abstract final class ReaderTheme {
         style = getComputedStyle(span);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
 
-        token = parseColor(style.color);
+        tokenValue = style.color;
+        if (tokenValue === fallbackValue) continue;
+
+        token = parseColor(tokenValue);
         if (!token) continue;
 
-        keep = contrast(token, surface);
+        keep = fastContrast(tokenValue, token, surfaceKey, surface);
 
         /*
          * A palette that already reads is left alone. This is a legibility
@@ -377,10 +396,12 @@ abstract final class ReaderTheme {
   }
 
   function readerIsDark() {
-    var scheme = getComputedStyle(document.documentElement).colorScheme || '';
+    var scheme = (
+      getComputedStyle(document.documentElement).colorScheme || ''
+    ).toLowerCase();
 
-    if (scheme === 'dark') return true;
-    if (scheme === 'light') return false;
+    if (scheme.indexOf('dark') !== -1) return true;
+    if (scheme.indexOf('light') !== -1) return false;
 
     /* Only reached if the stylesheet has not been applied yet. */
     return !!(
@@ -519,6 +540,7 @@ abstract final class ReaderTheme {
     return '''
 (function() {
   var id = ${jsonEncode(_earlyCssId)};
+  var finalId = ${jsonEncode(customCssId)};
   var css = ${jsonEncode(css)};
   var tries = 0;
 
@@ -528,7 +550,10 @@ abstract final class ReaderTheme {
     // losing the stylesheet to a swallowed exception.
     var root = document.head || document.documentElement;
     if (!root) return false;
-    if (document.getElementById(id)) return true;
+    // Never re-add the temporary sheet after the final stylesheet landed.
+    if (document.getElementById(finalId) || document.getElementById(id)) {
+      return true;
+    }
 
     try {
       var style = document.createElement('style');
@@ -539,9 +564,17 @@ abstract final class ReaderTheme {
     return true;
   }
 
+  if (window.__freediumEarlyTimer) {
+    clearInterval(window.__freediumEarlyTimer);
+    window.__freediumEarlyTimer = 0;
+  }
+
   if (!apply()) {
-    var timer = setInterval(function () {
-      if (apply() || ++tries > 100) clearInterval(timer);
+    window.__freediumEarlyTimer = setInterval(function () {
+      if (apply() || ++tries > 100) {
+        clearInterval(window.__freediumEarlyTimer);
+        window.__freediumEarlyTimer = 0;
+      }
     }, 10);
   }
 })();
@@ -580,7 +613,15 @@ $hostModeSyncJs
 (function () {
   'use strict';
 
+  var INSTALLED = '__freediumPopupGuard';
+  if (window[INSTALLED]) return;
+  window[INSTALLED] = true;
+
   function closest(el, selector) {
+    // Click targets can be text nodes (e.g. inside an <a>); start from the
+    // nearest element so link detection never silently misses a tap.
+    if (el && el.nodeType !== 1) el = el.parentElement;
+
     while (el && el.nodeType === 1) {
       if (el.matches && el.matches(selector)) {
         return el;
@@ -590,6 +631,11 @@ $hostModeSyncJs
     }
 
     return null;
+  }
+
+  function isNewWindowTarget(target) {
+    var t = (target || '').toLowerCase();
+    return t !== '' && t !== '_self' && t !== '_parent' && t !== '_top';
   }
 
   try {
@@ -606,10 +652,20 @@ $hostModeSyncJs
     'click',
     function (event) {
       var link = closest(event.target, 'a');
+      if (!link) return;
 
-      if (link && link.target === '_blank') {
+      var href = link.href || link.getAttribute('href') || '';
+      var base = document.querySelector('base[target]');
+      var effectiveTarget = link.getAttribute('target') || (base ? base.getAttribute('target') : '');
+
+      if (isNewWindowTarget(effectiveTarget)) {
+        // Prevent onCreateWindow popups, then navigate in the same frame so
+        // the WebView delegate can open the link in the in-app browser.
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (/^(https?:|mailto:|tel:|sms:)/i.test(href)) {
+          window.location.assign(href);
+        }
       }
     },
     true,
@@ -659,7 +715,7 @@ $hostModeSyncJs
    * ("Story - Freedium"), so a fallback to document.title would show that
    * suffix in the library and in the delete dialog.
    */
-  title = (title || '').replace(/\s*[|\u2013\u2014-]\s*Freedium(\s+Web)?\s*$/i, '').trim();
+  title = (title || '').replace(/\s*[|\u2013\u2014-]\s*Freedium(\s+(?:Web|Mirror))?\s*$/i, '').trim();
 
   var author = pick([
     'meta[name="author"]',
@@ -702,12 +758,68 @@ $hostModeSyncJs
     })
     .length;
 
+  var imageUrl = pick([
+    'meta[property="og:image:secure_url"]',
+    'meta[property="og:image"]',
+    'meta[name="twitter:image:src"]',
+    'meta[name="twitter:image"]'
+  ]);
+
+  function resolveHttpUrl(raw) {
+    if (!raw) return '';
+    try {
+      var parsed = new URL(raw.trim(), document.baseURI);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+        ? parsed.href
+        : '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function looksSmallOrDecorative(img, src) {
+    if (!src || /^data:|^blob:/i.test(src)) return true;
+    var cls = (img.className && img.className.toString) ? img.className.toString() : '';
+    if (/rounded-full|avatar|favicon|logo|emoji/i.test(cls + ' ' + src)) return true;
+    if (/\/(?:fit\/c\/|resize:fill[:\/])(?:[1-9]\d?|1[01]\d)\b/i.test(src)) return true;
+    var attrW = parseInt(img.getAttribute('width') || '', 10);
+    var attrH = parseInt(img.getAttribute('height') || '', 10);
+    if ((attrW > 0 && attrW < 120) || (attrH > 0 && attrH < 120)) return true;
+    var rect = img.getBoundingClientRect ? img.getBoundingClientRect() : null;
+    if (rect && rect.width > 0 && rect.height > 0 && (rect.width < 120 || rect.height < 80)) {
+      return true;
+    }
+    return false;
+  }
+
+  imageUrl = resolveHttpUrl(imageUrl);
+  if (!imageUrl && article) {
+    var imgs = article.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var candidate =
+        img.currentSrc ||
+        img.getAttribute('src') ||
+        img.getAttribute('data-src') ||
+        img.getAttribute('data-original') ||
+        img.getAttribute('data-lazy-src') ||
+        '';
+      if (looksSmallOrDecorative(img, candidate)) continue;
+      var resolved = resolveHttpUrl(candidate);
+      if (resolved) {
+        imageUrl = resolved;
+        break;
+      }
+    }
+  }
+
   return JSON.stringify({
     title: title,
     author: author,
     publication: publication,
     publishedAt: publishedAt,
-    wordCount: words
+    wordCount: words,
+    imageUrl: imageUrl
   });
 })();
 ''';
@@ -741,7 +853,8 @@ $hostModeSyncJs
 
   var unwanted = clone.querySelectorAll(
     'script, style, noscript, link, iframe[src*="javascript"], ' +
-      '#custom-reader-style, #freedium-early-flash-prevention'
+      '#custom-reader-style, #freedium-early-flash-prevention, ' +
+      '#freedium-read-progress'
   );
 
   for (var i = 0; i < unwanted.length; i++) {
@@ -782,10 +895,16 @@ $hostModeSyncJs
     if (!root) {
       status = 'retry';
     } else {
+      if (window.__freediumEarlyTimer) {
+        clearInterval(window.__freediumEarlyTimer);
+        window.__freediumEarlyTimer = 0;
+      }
+
       var early = document.getElementById(${jsonEncode(_earlyCssId)});
       if (early) early.remove();
 
       var style = document.getElementById(${jsonEncode(customCssId)});
+      var hadStyle = !!style;
       if (!style) {
         style = document.createElement('style');
         style.id = ${jsonEncode(customCssId)};
@@ -796,14 +915,74 @@ $hostModeSyncJs
       if (style.textContent !== nextCss) {
         style.textContent = nextCss;
 
-        // Force a layout recalculation so the new overflow and height rules
-        // take effect on first load; the WebView otherwise keeps the previous
-        // metrics until something else dirties the tree.
-        if (document.body) void document.body.offsetHeight;
+        // Only force a synchronous reflow on first insert so theme and
+        // font-size slider drags stay free of forced layout flushes.
+        if (!hadStyle && document.body) void document.body.offsetHeight;
       }
     }
   } catch (e) {
     status = 'error';
+  }
+
+  // Promote lazy-loaded images whose real URL lives in a data-* attribute so
+  // figures render even when the mirror strips or delays the host lazy-loader.
+  // Runs once per document so font-size/theme tweaks stay instant.
+  if (status === 'ok' && !window.__freediumImagesFixed) {
+    window.__freediumImagesFixed = true;
+    try {
+      var imgs = document.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        var src = img.getAttribute('src') || '';
+        var realSrc =
+          img.getAttribute('data-src') ||
+          img.getAttribute('data-original') ||
+          img.getAttribute('data-lazy-src') ||
+          '';
+        var realSrcset = img.getAttribute('data-srcset') || '';
+        if (realSrc && (!src || src.indexOf('data:image/') === 0)) {
+          img.setAttribute('src', realSrc);
+        }
+        if (realSrcset && !img.getAttribute('srcset')) {
+          img.setAttribute('srcset', realSrcset);
+        }
+        if (img.getAttribute('loading') === 'lazy') {
+          img.setAttribute('loading', 'eager');
+        }
+      }
+    } catch (e) {}
+  }
+
+  // GPU-composited reading progress bar driven by a passive scroll listener
+  // and requestAnimationFrame so it never triggers layout or Dart IPC.
+  if (status === 'ok' && !window.__freediumReadProgress && document.body) {
+    window.__freediumReadProgress = true;
+    try {
+      var bar = document.getElementById('freedium-read-progress');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'freedium-read-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(bar);
+      }
+
+      var rafId = 0;
+      function updateProgress() {
+        rafId = 0;
+        var doc = document.documentElement;
+        var maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 0);
+        var ratio = maxScroll > 0 ? Math.min(Math.max(window.scrollY / maxScroll, 0), 1) : 0;
+        bar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      }
+
+      function onScroll() {
+        if (!rafId) rafId = window.requestAnimationFrame(updateProgress);
+      }
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      updateProgress();
+    } catch (e) {}
   }
 
   // Host pages such as Medium cancel touchmove to drive their own gestures,
@@ -817,7 +996,9 @@ $hostModeSyncJs
     }, { capture: true, passive: true });
   }
 
+  if (status !== 'retry') {
 $hostModeSyncJs
+  }
 
   return status;
 })();
@@ -964,6 +1145,7 @@ $hostModeSyncJs
 
       article {
         width: 100% !important;
+        max-width: 70ch !important;
         min-height: 0 !important;
 
         margin-left: auto !important;
@@ -1120,18 +1302,76 @@ $hostModeSyncJs
         text-decoration-thickness: from-font !important;
       }
 
+      /* Keep bold, italic, and inline spans inside links in link color. */
+      article :is(a, .prose a) :not(pre, pre *, code, code *) {
+        color: inherit !important;
+      }
+
       /* ============================================================
          Selection
+         ============================================================ */
+
+      /* ============================================================
+         Reading progress bar
+         ============================================================ */
+
+      #freedium-read-progress {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 2px !important;
+        background: ${colors.link} !important;
+        opacity: 0.72 !important;
+        transform-origin: left center !important;
+        transform: scaleX(0);
+        will-change: transform !important;
+        pointer-events: none !important;
+        z-index: 2147483647 !important;
+      }
+
+      /* ============================================================
+         Selection & inline semantics
          ============================================================ */
 
       ::selection {
         background: ${colors.selection} !important;
       }
 
+      article mark {
+        background: ${isDark ? 'rgba(250, 204, 21, 0.22)' : 'rgba(250, 204, 21, 0.35)'} !important;
+        color: ${colors.text} !important;
+        padding: 0.05em 0.2em !important;
+        border-radius: 3px !important;
+      }
+
+      article sup,
+      article sub {
+        line-height: 0 !important;
+      }
+
+      article kbd {
+        display: inline !important;
+        padding: 0.1em 0.38em !important;
+        font-size: 0.85em !important;
+        background: ${colors.codeBackground} !important;
+        color: ${colors.text} !important;
+        border: 1px solid ${colors.codeBorder} !important;
+        border-radius: 4px !important;
+      }
+
+      article hr {
+        border: 0 !important;
+        border-top: 1px solid ${colors.quoteBar} !important;
+        margin: ${m.paragraphSpacing * 1.8}em auto !important;
+        width: 45% !important;
+      }
+
       /* ============================================================
          Images / media
          ============================================================ */
 
+      picture,
       img,
       video,
       iframe {
@@ -1140,17 +1380,23 @@ $hostModeSyncJs
 
       img,
       video {
+        display: block !important;
         height: auto !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        border-radius: ${m.radiusSm}px !important;
       }
 
       figure {
         margin: ${m.paragraphSpacing}em 0 0 !important;
+        contain: layout style !important;
       }
 
       figcaption {
         margin-top: ${m.paragraphSpacing * 0.5}em !important;
         color: ${colors.secondaryText} !important;
         font-size: 0.85em !important;
+        text-align: center !important;
       }
 
       /* ============================================================
@@ -1159,7 +1405,9 @@ $hostModeSyncJs
 
       article .prose :not(pre) > code,
       article code:not(pre code) {
-        display: inline-block !important;
+        display: inline !important;
+        -webkit-box-decoration-break: clone !important;
+        box-decoration-break: clone !important;
 
         background: ${isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)'} !important;
 
@@ -1256,8 +1504,15 @@ $hostModeSyncJs
         background-color: transparent !important;
       }
 
+      pre:has(button) {
+        padding-top: 42px !important;
+      }
+
       pre button {
         color: inherit !important;
+        background-color: ${colors.codeBackground} !important;
+        border: 1px solid ${colors.codeBorder} !important;
+        border-radius: ${m.radiusSm}px !important;
       }
 
       /* ============================================================
@@ -1319,13 +1574,20 @@ $hostModeSyncJs
       table {
         display: block !important;
 
+        width: 100% !important;
         max-width: 100% !important;
 
         overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        border-collapse: collapse !important;
 
         box-sizing: border-box !important;
 
         color: ${colors.text} !important;
+      }
+
+      tbody tr:nth-child(even) {
+        background: ${isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.025)'} !important;
       }
 
       th,
@@ -1434,6 +1696,21 @@ $hostModeSyncJs
       .overflow-x-auto {
         max-width: 100% !important;
       }
+
+      pre,
+      table {
+        contain: layout style !important;
+      }
+      ${family.isEmpty ? '' : '''
+
+      /* Keep code readable in monospace when a serif/sans body font is active. */
+      pre,
+      code,
+      kbd,
+      samp {
+        font-family: ${_metrics.monoStack} !important;
+      }
+      '''}
     ''';
   }
 
@@ -1501,6 +1778,11 @@ class _ReaderMetrics {
 
   /// Appended to a user-chosen font so an unavailable family still renders.
   final String fallbackStack = 'system-ui, -apple-system, Roboto, sans-serif';
+
+  /// Applied to code blocks when a non-system body typeface is selected.
+  final String monoStack =
+      'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, '
+      '"Liberation Mono", monospace';
 }
 
 class _ThemeColors {

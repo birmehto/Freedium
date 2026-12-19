@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedium/core/reader/models/reader_settings.dart';
 import 'package:freedium/core/storage/preferences_store.dart';
 import 'package:freedium/features/settings/views/settings_page.dart';
+import 'package:freedium/features/settings/widgets/reader_appearance_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_env.dart';
@@ -157,11 +158,9 @@ void main() {
     expect(find.text('Rate us'), findsNothing);
   });
 
-  testWidgets('the preview sample does not grow with the text size setting', (
+  testWidgets('the preview sample scales with the text size setting', (
     tester,
   ) async {
-    // The slider changes the article; it must not resize this sheet. Only the
-    // value label follows it.
     for (final size in [12.0, 28.0]) {
       services = registerServices();
       seedReaderSettings(services.storage, ReaderSettings(fontSize: size));
@@ -171,15 +170,41 @@ void main() {
       await tester.tap(find.text('Reader Appearance'));
       await tester.pumpAndSettle();
 
-      final sample = tester.widget<Text>(
-        find.text('The shape of readable text'),
+      final body = tester.widget<Text>(
+        find.textContaining('Good reading keeps its rhythm'),
       );
-      expect(sample.style?.fontSize, 16);
+      expect(body.style?.fontSize, size);
       expect(find.text('${size.toStringAsFixed(0)} px'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('hides the miniature preview when opened from the reader', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrapTestApp(
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showReaderAppearanceSheet(context, showPreview: false),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('The shape of readable text'), findsNothing);
+    expect(find.text('THEME'), findsOneWidget);
+    expect(find.text('TYPEFACE'), findsOneWidget);
+    expect(find.text('TEXT SIZE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

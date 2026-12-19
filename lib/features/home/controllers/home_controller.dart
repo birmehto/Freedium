@@ -52,24 +52,28 @@ final homeControllerProvider = NotifierProvider<HomeController, HomeState>(
 );
 
 class HomeController extends Notifier<HomeState> {
-  final urlController = TextEditingController();
-  final urlFocusNode = FocusNode();
+  late TextEditingController urlController;
+  late FocusNode urlFocusNode;
 
   @override
   HomeState build() {
     final share = ref.watch(shareIntentServiceProvider);
     final listener = share.incomingUrl;
     final links = ref.watch(deepLinkServiceProvider).incomingUrl;
+    final textController = TextEditingController();
+    final focusNode = FocusNode();
+    urlController = textController;
+    urlFocusNode = focusNode;
 
-    urlController.addListener(_onUrlTextChanged);
+    textController.addListener(_onUrlTextChanged);
     listener.addListener(_onShareChanged);
     links.addListener(_onLinkChanged);
     ref.onDispose(() {
       links.removeListener(_onLinkChanged);
       listener.removeListener(_onShareChanged);
-      urlController.removeListener(_onUrlTextChanged);
-      urlController.dispose();
-      urlFocusNode.dispose();
+      textController.removeListener(_onUrlTextChanged);
+      textController.dispose();
+      focusNode.dispose();
     });
 
     final pending = listener.value ?? links.value;
@@ -131,6 +135,7 @@ class HomeController extends Notifier<HomeState> {
   Future<void> pasteFromClipboard() async {
     try {
       final text = await ref.read(clipboardServiceProvider).getFromClipboard();
+      if (!ref.mounted) return;
       if (text == null || text.isEmpty) {
         AppSnackbar.message('Clipboard is empty');
         return;
@@ -171,14 +176,17 @@ class HomeController extends Notifier<HomeState> {
       // an article is already open.
       state = state.copyWith(isLoading: false);
       await route;
+      if (!ref.mounted) return;
       urlController.clear();
       state = const HomeState();
     } catch (error, stackTrace) {
       final exception = AppException.from(error, context: 'openArticle');
       appLog('$exception\n$stackTrace', name: 'Home', level: LogLevel.error);
-      state = state.copyWith(errorMessage: exception.userMessage);
+      if (ref.mounted) {
+        state = state.copyWith(errorMessage: exception.userMessage);
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 

@@ -27,9 +27,15 @@ Future<void> main() async {
   final ShareIntentService shareIntent;
   final DeepLinkService deepLinks;
   try {
-    storage = await StorageService().init();
+    // Open SQLite and deep-link listener in parallel; share intents only need
+    // the storage instance to persist pending links.
+    final results = await Future.wait<Object>([
+      StorageService().init(),
+      DeepLinkService().init(),
+    ]);
+    storage = results[0] as StorageService;
+    deepLinks = results[1] as DeepLinkService;
     shareIntent = await ShareIntentService(storage.preferences).init();
-    deepLinks = await DeepLinkService().init();
   } catch (error, stackTrace) {
     // A corrupt or unreadable database must not leave the reader staring at a
     // blank screen with no explanation.

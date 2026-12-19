@@ -6,10 +6,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/animation/app_animator.dart';
-import '../../../core/controllers/app_controllers.dart';
 import '../../../core/controllers/app_shell_controller.dart';
+import '../../../core/controllers/library_controller.dart';
 import '../../../core/models/favorite_article.dart';
 import '../../../core/navigation/app_navigation.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../article/models/article_request.dart';
 import '../../article/views/article_page.dart';
@@ -24,11 +25,22 @@ class FavoritesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final library = ref.watch(libraryControllerProvider);
-    final favoritesState = ref.watch(favoritesControllerProvider);
+    final isLibraryEmpty = ref.watch(
+      libraryControllerProvider.select((items) => items.isEmpty),
+    );
+    final cachedUrls =
+        ref.watch(cachedArticleUrlsProvider).value ?? const <String>{};
+    final cachedImages =
+        ref.watch(cachedArticleImagesProvider).value ??
+        const <String, String>{};
+    final dismissEpoch = ref.watch(
+      favoritesControllerProvider.select((state) => state.dismissEpoch),
+    );
+    final query = ref
+        .watch(favoritesControllerProvider.select((state) => state.searchQuery))
+        .trim();
+    final list = ref.watch(filteredFavoritesProvider);
     final controller = ref.read(favoritesControllerProvider.notifier);
-    final list = controller.filteredFavorites;
-    final query = controller.trimmedQuery;
     final isSearching = query.isNotEmpty;
 
     final ink = AppTheme.ink(context);
@@ -42,7 +54,12 @@ class FavoritesPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.xxxl,
+                AppSpacing.xl,
+                0,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -65,7 +82,12 @@ class FavoritesPage extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                28,
+                AppSpacing.xl,
+                0,
+              ),
               child: Container(
                 decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: ink)),
@@ -73,7 +95,7 @@ class FavoritesPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     Icon(LucideIcons.search, size: 18, color: muted),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: TextField(
                         controller: controller.searchController,
@@ -106,14 +128,14 @@ class FavoritesPage extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             Expanded(
               child: list.isEmpty
                   ? AppAnimator.entrance(
                       child: _EmptyState(
                         isSearching: isSearching,
                         query: query,
-                        isLibraryEmpty: library.isEmpty,
+                        isLibraryEmpty: isLibraryEmpty,
                         onStart: () => ref
                             .read(appShellTabProvider.notifier)
                             .selectTab(AppShellTab.home),
@@ -122,8 +144,14 @@ class FavoritesPage extends ConsumerWidget {
                   : ListView.separated(
                       // Bumped when a swipe is cancelled so every row is rebuilt
                       // in place instead of leaving a hole in the list.
-                      key: ValueKey(favoritesState.dismissEpoch),
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                      key: ValueKey(dismissEpoch),
+                      addAutomaticKeepAlives: false,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xl,
+                        0,
+                        AppSpacing.xl,
+                        AppSpacing.xxl,
+                      ),
                       itemCount: list.length,
                       separatorBuilder: (_, _) =>
                           Divider(height: 1, color: rule),
@@ -146,6 +174,11 @@ class FavoritesPage extends ConsumerWidget {
                           onDismissed: (_) {},
                           child: FavoriteTile(
                             item: item,
+                            imageUrl:
+                                item.imageUrl ?? cachedImages[item.url.trim()],
+                            hasOfflineCopy: cachedUrls.contains(
+                              item.url.trim(),
+                            ),
                             onTap: () => pushPage(
                               ArticlePage(
                                 request: ArticleRequest(url: item.url),

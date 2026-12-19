@@ -55,6 +55,7 @@ void main() {
       expect(cached?.domain, 'medium.com');
       expect(cached?.wordCount, 1200);
       expect(await cache.contains(url), isTrue);
+      expect(await cache.cachedUrls(), {url});
     });
 
     test('saveWithMeta carries the extracted metadata', () async {
@@ -268,6 +269,57 @@ void main() {
       expect(await cache.contains(url), isTrue);
       expect(cache.cachedCount.value, 1);
     });
+
+    test('eviction loops across multiple batches of small rows', () async {
+      // Seed 10 small unpinned rows directly so a single 8-row eviction batch
+      // cannot free enough bytes; the follow-up save must run a second pass.
+      const smallSize = 100 * 1024;
+      final smallHtml = 'x' * smallSize;
+      for (var i = 0; i < 10; i++) {
+        await database
+            .into(database.cachedArticles)
+            .insert(
+              CachedArticlesCompanion.insert(
+                url: 'https://medium.com/small-$i',
+                html: smallHtml,
+                savedAt: DateTime.utc(2026, 1, 1 + i),
+              ),
+            );
+      }
+
+      // Add 11 full-size rows (22 MB) so total is 23 MB on disk; the next 2 MB
+      // write pushes the total to 25 MB, requiring > 10 small rows (1 MB) ->
+      // across 2 eviction passes of batch size 8.
+      const bigSize = ArticleCacheStore.maxArticleBytes;
+      final bigHtml = 'x' * bigSize;
+      for (var i = 0; i < 11; i++) {
+        await database
+            .into(database.cachedArticles)
+            .insert(
+              CachedArticlesCompanion.insert(
+                url: 'https://medium.com/big-$i',
+                html: bigHtml,
+                savedAt: DateTime.utc(2026, 2, 1 + i),
+              ),
+            );
+      }
+
+      await cache.refreshTotals();
+      expect(cache.cachedBytes.value, 10 * smallSize + 11 * bigSize);
+
+      await cache.save(url: 'https://medium.com/trigger', html: bigHtml);
+
+      expect(
+        cache.cachedBytes.value,
+        lessThanOrEqualTo(ArticleCacheStore.maxCacheBytes),
+      );
+      expect(await cache.contains('https://medium.com/trigger'), isTrue);
+      expect(await cache.contains('https://medium.com/small-0'), isFalse);
+      expect(await cache.contains('https://medium.com/small-9'), isFalse);
+      // Dropping all 10 small rows lands exactly on the 24 MB budget, so the
+      // oldest full-size article is spared.
+      expect(await cache.contains('https://medium.com/big-0'), isTrue);
+    });
   });
 
   group('removing', () {
@@ -310,6 +362,48 @@ void main() {
 
       expect(cache.cachedCount.value, 1);
       expect(cache.cachedBytes.value, 1024 * 1024 + 512 * 1024);
+    });
+  });
+
+  group('extractFirstImageUrl', () {
+    test('skips avatars, tiny images and data URIs', () {
+      const html = '''
+<img class="rounded-full" src="https://miro.medium.com/avatar.jpg" width="48" height="48">
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">
+<img src="https://miro.medium.com/v2/resize:fill:88:88/author.jpg">
+<img src="https://miro.medium.com/v2/fit/c/64/64/author.jpg">
+<img data-src="https://miro.medium.com/v2/hero.jpg?a=1&amp;b=2" src="/placeholder.png">
+''';
+
+      expect(
+        ArticleCacheStore.extractFirstImageUrl(
+          html,
+          baseUrl: 'https://medium.com/@u/post',
+        ),
+        'https://miro.medium.com/v2/hero.jpg?a=1&b=2',
+      );
+    });
+
+    test('cachedImageUrlsFor resolves fallback images for requested URLs', () async {
+      await cache.save(
+        url: 'https://medium.com/with-img',
+        html:
+            '<article><img src="https://miro.medium.com/cover.png"></article>',
+      );
+      await cache.save(
+        url: 'https://medium.com/no-img',
+        html: '<article><p>Text only</p></article>',
+      );
+
+      final found = await cache.cachedImageUrlsFor([
+        'https://medium.com/with-img',
+        'https://medium.com/no-img',
+        'https://medium.com/missing',
+      ]);
+
+      expect(found, {
+        'https://medium.com/with-img': 'https://miro.medium.com/cover.png',
+      });
     });
   });
 }

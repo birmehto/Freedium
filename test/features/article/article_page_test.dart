@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedium/features/article/controllers/article_controller.dart';
 import 'package:freedium/features/article/models/article_request.dart';
 import 'package:freedium/features/article/views/article_page.dart';
+import 'package:freedium/features/article/widgets/article_loading_shimmer.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_env.dart';
@@ -184,6 +185,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('min read'), findsNothing);
+    });
+
+    testWidgets('shows the loading shimmer during the initial load', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildPage(const ArticleState(originalUrl: _url)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(ArticleLoadingShimmer), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('hides the loading shimmer once content or an error arrives', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildPage(
+          const ArticleState(
+            originalUrl: _url,
+            isLoading: false,
+            isInitialLoad: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ArticleLoadingShimmer), findsNothing);
+
+      await tester.pumpWidget(
+        buildPage(
+          const ArticleState(
+            originalUrl: _url,
+            isLoading: false,
+            errorMessage: 'Mirror unavailable',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ArticleLoadingShimmer), findsNothing);
     });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../storage/app_database.dart';
 import '../storage/article_cache_store.dart';
 import '../storage/key_value_store.dart';
@@ -40,9 +42,9 @@ class StorageService {
     _database = database;
     _attachStores();
 
-    // A reopened database is not empty; count what it holds so eviction cannot
-    // treat it as fresh and let it grow without bound.
-    await cache.refreshTotals();
+    // A reopened database is not empty; warm the cache totals asynchronously
+    // so cold start does not block the first frame on a table scan.
+    unawaited(cache.refreshTotals());
     return this;
   }
 

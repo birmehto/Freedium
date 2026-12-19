@@ -1,8 +1,69 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show TextEditingController;
 
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/library_controller.dart';
 import '../../../core/models/favorite_article.dart';
+import '../../../core/providers/service_providers.dart';
+import '../../../core/storage/article_cache_store.dart';
+
+/// Watches the article cache and invalidates the owning provider whenever the
+/// number of stored offline copies changes.
+ArticleCacheStore _watchCacheStore(Ref ref) {
+  final cache = ref.watch(storageServiceProvider).cache;
+  void onCacheChanged() => ref.invalidateSelf();
+  cache.cachedCount.addListener(onCacheChanged);
+  ref.onDispose(() => cache.cachedCount.removeListener(onCacheChanged));
+  return cache;
+}
+
+/// URLs that currently have an offline HTML copy stored in the article cache.
+final cachedArticleUrlsProvider = FutureProvider<Set<String>>((ref) {
+  ref.watch(libraryControllerProvider);
+  return _watchCacheStore(ref).cachedUrls();
+});
+
+/// Fallback thumbnails read from cached offline HTML for favorites saved before
+/// `imageUrl` was extracted on save.
+final cachedArticleImagesProvider = FutureProvider<Map<String, String>>((ref) {
+  final library = ref.watch(libraryControllerProvider);
+  final missing = [
+    for (final item in library)
+      if (item.imageUrl == null || item.imageUrl!.trim().isEmpty) item.url,
+  ];
+  if (missing.isEmpty) return const {};
+
+  return _watchCacheStore(ref).cachedImageUrlsFor(missing);
+});
+
+/// Pure filter shared by [filteredFavoritesProvider] and [FavoritesController].
+List<FavoriteArticle> _filterFavorites(
+  List<FavoriteArticle> items,
+  String rawQuery,
+) {
+  final query = rawQuery.trim().toLowerCase();
+  if (query.isEmpty) return items;
+
+  bool matches(String? value) =>
+      value != null && value.toLowerCase().contains(query);
+
+  return items
+      .where(
+        (item) =>
+            item.title.toLowerCase().contains(query) ||
+            matches(item.author) ||
+            matches(item.domain),
+      )
+      .toList();
+}
+
+/// Memoized filtered view of the user's library.
+final filteredFavoritesProvider = Provider<List<FavoriteArticle>>((ref) {
+  final items = ref.watch(libraryControllerProvider);
+  final query = ref.watch(
+    favoritesControllerProvider.select((state) => state.searchQuery),
+  );
+  return _filterFavorites(items, query);
+});
 
 class FavoritesState {
   const FavoritesState({this.searchQuery = '', this.dismissEpoch = 0});
@@ -28,11 +89,13 @@ final favoritesControllerProvider =
 class FavoritesController extends Notifier<FavoritesState> {
   /// The search field's text. Owned here so the clear control can empty both
   /// the box and the filtered list from one place.
-  final searchController = TextEditingController();
+  late TextEditingController searchController;
 
   @override
   FavoritesState build() {
-    ref.onDispose(searchController.dispose);
+    final controller = TextEditingController();
+    searchController = controller;
+    ref.onDispose(controller.dispose);
     return const FavoritesState();
   }
 
@@ -52,22 +115,8 @@ class FavoritesController extends Notifier<FavoritesState> {
 
   String get trimmedQuery => state.searchQuery.trim();
 
-  List<FavoriteArticle> get filteredFavorites {
-    final query = trimmedQuery.toLowerCase();
-    if (query.isEmpty) return favorites;
-
-    bool matches(String? value) =>
-        value != null && value.toLowerCase().contains(query);
-
-    return favorites
-        .where(
-          (item) =>
-              item.title.toLowerCase().contains(query) ||
-              matches(item.author) ||
-              matches(item.domain),
-        )
-        .toList();
-  }
+  List<FavoriteArticle> get filteredFavorites =>
+      _filterFavorites(favorites, state.searchQuery);
 
   /// Removes an article, its cached metadata and its saved body together.
   Future<void> removeFavorite(String url) async {

@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/providers/service_providers.dart';
 import '../../../core/storage/preferences_store.dart';
 import '../../../core/utils/app_log.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../../../core/widgets/app_snackbar.dart';
 
 class SettingsState {
@@ -47,13 +47,17 @@ final settingsControllerProvider =
     NotifierProvider<SettingsController, SettingsState>(SettingsController.new);
 
 class SettingsController extends Notifier<SettingsState> {
+  static String? _cachedAppVersion;
+
   @override
   SettingsState build() {
     final preferences = ref.watch(storageServiceProvider).preferences;
     final theme = ref.watch(themeControllerProvider);
-    unawaited(_loadAppVersion());
+    final cached = _cachedAppVersion;
+    if (cached == null) unawaited(_loadAppVersion());
 
     return SettingsState(
+      appVersion: cached ?? '',
       themeMode: theme.preferredMode,
       preferredMirror: preferences.preferredMirror,
       autoFallback: preferences.autoFallback,
@@ -61,15 +65,13 @@ class SettingsController extends Notifier<SettingsState> {
   }
 
   void setThemeMode(String mode) {
+    // build() watches themeControllerProvider, so SettingsState updates once
+    // from the single source of truth.
     ref.read(themeControllerProvider.notifier).setThemeMode(mode);
-    state = state.copyWith(themeMode: mode);
   }
 
   void toggleTheme(bool dark) {
     ref.read(themeControllerProvider.notifier).toggleTheme(dark);
-    state = state.copyWith(
-      themeMode: dark ? PreferencesStore.modeDark : PreferencesStore.modeLight,
-    );
   }
 
   void setPreferredMirror(String? mirrorId) {
@@ -88,7 +90,7 @@ class SettingsController extends Notifier<SettingsState> {
   }
 
   Future<void> sendFeedback() async {
-    const address = 'birmehto@gmail.com';
+    const address = AppConstants.feedbackEmail;
     final uri = Uri(
       scheme: 'mailto',
       path: address,
@@ -100,8 +102,7 @@ class SettingsController extends Notifier<SettingsState> {
     }
   }
 
-  Future<void> openGitHub() =>
-      _openExternal(Uri.parse('https://github.com/birmehto/Freedium'));
+  Future<void> openGitHub() => _openExternal(Uri.parse(AppConstants.githubUrl));
 
   /// Opens this app's Play Store page so the reader can leave a rating.
   ///
@@ -116,23 +117,18 @@ class SettingsController extends Notifier<SettingsState> {
   }
 
   Future<bool> _openExternal(Uri uri, {bool reportFailure = true}) async {
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return true;
-      }
-    } catch (error) {
-      final exception = AppException.from(error, context: 'openExternal');
-      appLog(exception.toString(), name: 'Settings', level: LogLevel.warning);
+    final opened = await ExternalLauncher.openUri(uri, logName: 'Settings');
+    if (!opened && reportFailure) {
+      AppSnackbar.message('Could not open link');
     }
-
-    if (reportFailure) AppSnackbar.message('Could not open link');
-    return false;
+    return opened;
   }
 
   Future<void> _loadAppVersion() async {
     try {
       final version = (await PackageInfo.fromPlatform()).version;
+      _cachedAppVersion = version;
+      if (!ref.mounted) return;
       state = state.copyWith(appVersion: version);
     } catch (error) {
       final exception = AppException.from(error, context: 'loadAppVersion');

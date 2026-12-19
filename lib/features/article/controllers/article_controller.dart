@@ -4,11 +4,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/controllers/app_controllers.dart';
+import '../../../core/controllers/library_controller.dart';
+import '../../../core/controllers/reader_settings_controller.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/article_meta.dart';
 import '../../../core/models/favorite_article.dart';
@@ -18,6 +19,7 @@ import '../../../core/reader/models/reader_settings.dart';
 import '../../../core/reader/reader_theme.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/utils/app_log.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../models/article_request.dart';
 
@@ -43,6 +45,7 @@ class ArticleState {
     this.articleTitle = '',
     this.articleAuthor = '',
     this.articlePublication = '',
+    this.articleImageUrl = '',
     this.publishedAt,
     this.wordCount = 0,
     this.readingTime = 0,
@@ -62,6 +65,7 @@ class ArticleState {
   final String articleTitle;
   final String articleAuthor;
   final String articlePublication;
+  final String articleImageUrl;
   final DateTime? publishedAt;
   final int wordCount;
   final int readingTime;
@@ -81,8 +85,8 @@ class ArticleState {
     String? articleTitle,
     String? articleAuthor,
     String? articlePublication,
+    String? articleImageUrl,
     DateTime? publishedAt,
-    bool clearPublishedAt = false,
     int? wordCount,
     int? readingTime,
     bool? isOffline,
@@ -101,7 +105,8 @@ class ArticleState {
       articleTitle: articleTitle ?? this.articleTitle,
       articleAuthor: articleAuthor ?? this.articleAuthor,
       articlePublication: articlePublication ?? this.articlePublication,
-      publishedAt: clearPublishedAt ? null : publishedAt ?? this.publishedAt,
+      articleImageUrl: articleImageUrl ?? this.articleImageUrl,
+      publishedAt: publishedAt ?? this.publishedAt,
       wordCount: wordCount ?? this.wordCount,
       readingTime: readingTime ?? this.readingTime,
       isOffline: isOffline ?? this.isOffline,
@@ -214,6 +219,7 @@ class ArticleController extends Notifier<ArticleState> {
       articleTitle: cached.title,
       articleAuthor: cached.author ?? '',
       articlePublication: cached.publication ?? '',
+      articleImageUrl: cached.imageUrl ?? '',
       wordCount: cached.wordCount,
       readingTime: cached.readingTimeMinutes,
       publishedAt: cached.publishedAt,
@@ -253,7 +259,8 @@ class ArticleController extends Notifier<ArticleState> {
 
   void setWebViewController(WebViewController controller) {
     webViewController = controller;
-    injectCustomCSS();
+    // Styles are injected on page start/finish; injecting here would run
+    // against about:blank before loadRequest() starts.
   }
 
   /// Releases [view] when the page that owned it is popped.
@@ -336,6 +343,8 @@ class ArticleController extends Notifier<ArticleState> {
 
   void updateProgress(double progress) {
     final value = (progress / 100).clamp(0.0, 1.0).toDouble();
+    final isBoundary = value == 0.0 || value >= 1.0;
+    if (!isBoundary && (value - state.loadingProgress).abs() < 0.02) return;
     state = state.copyWith(loadingProgress: value);
     if (value >= 1.0) _stopLoading();
   }
@@ -472,10 +481,12 @@ class ArticleController extends Notifier<ArticleState> {
 
   Future<ArticleMeta?> _extractMetadata() async {
     final controller = webViewController;
-    if (_disposed || controller == null) return null;
+    final targetUrl = state.originalUrl;
+    if (_disposed || controller == null || targetUrl.isEmpty) return null;
 
     try {
       final result = await _readJsString(controller, ReaderTheme.extractMetaJs);
+      if (_disposed || targetUrl != state.originalUrl) return null;
       if (result == null || result.isEmpty) return null;
 
       final meta = ArticleMeta.fromJson(
@@ -487,14 +498,12 @@ class ArticleController extends Notifier<ArticleState> {
         articleTitle: meta.title,
         articleAuthor: meta.author ?? '',
         articlePublication: meta.publication ?? '',
+        articleImageUrl: meta.imageUrl ?? '',
         wordCount: meta.wordCount,
         readingTime: meta.readingTimeMinutes,
         publishedAt: meta.publishedAt,
       );
-      await ref
-          .read(storageServiceProvider)
-          .library
-          .cacheMeta(state.originalUrl, meta);
+      await ref.read(storageServiceProvider).library.cacheMeta(targetUrl, meta);
       return meta;
     } catch (error) {
       appLog(
@@ -567,6 +576,7 @@ class ArticleController extends Notifier<ArticleState> {
         : state.articlePublication,
     publishedAt: state.publishedAt,
     wordCount: state.wordCount,
+    imageUrl: state.articleImageUrl.isEmpty ? null : state.articleImageUrl,
   );
 
   Future<CachedArticle?> _offlineCopy() async {
@@ -699,11 +709,8 @@ ${copy.html}
       );
       return;
     }
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (error) {
-      final exception = AppException.from(error, context: 'openInBrowser');
-      appLog(exception.toString(), name: 'Reader', level: LogLevel.warning);
+    final opened = await ExternalLauncher.openUri(uri, logName: 'Reader');
+    if (!opened) {
       AppSnackbar.message('No app available to open this link');
     }
   }
@@ -736,6 +743,7 @@ ${copy.html}
       visitedAt: DateTime.now(),
       author: state.articleAuthor.isEmpty ? null : state.articleAuthor,
       domain: articleDomain.isEmpty ? null : articleDomain,
+      imageUrl: state.articleImageUrl.isEmpty ? null : state.articleImageUrl,
     );
 
     // Claim before the first await so two quick taps cannot undo each other.
@@ -748,11 +756,9 @@ ${copy.html}
       if (favorited) {
         final saved = await _saveArticleOffline();
         if (!_disposed) state = state.copyWith(hasOfflineCopy: saved);
-        AppSnackbar.message('Article saved to library');
       } else {
         await ref.read(storageServiceProvider).cache.remove(url);
         if (!_disposed) state = state.copyWith(hasOfflineCopy: false);
-        AppSnackbar.message('Article removed from library');
       }
     } finally {
       if (!_disposed) state = state.copyWith(isStoringArticle: false);

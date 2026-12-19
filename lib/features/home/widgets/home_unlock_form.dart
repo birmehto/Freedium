@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/animation/app_animator.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controllers/home_controller.dart';
 
@@ -25,7 +26,7 @@ class HomeUnlockForm extends ConsumerWidget {
           style: Theme.of(context).textTheme.labelSmall
               ?.copyWith(color: muted, letterSpacing: 1.6),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         Container(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: ink)),
@@ -53,7 +54,9 @@ class HomeUnlockForm extends ConsumerWidget {
                         ?.copyWith(color: muted),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
                   ),
                 ),
               ),
@@ -81,7 +84,7 @@ class HomeUnlockForm extends ConsumerWidget {
           ),
         ),
         if (state.errorMessage.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           AppAnimator.entrance(
             child: Text(
               state.errorMessage,
@@ -90,7 +93,7 @@ class HomeUnlockForm extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xl),
         ConstrainedBox(
           // A floor, not a fixed height: "Unlock story" is text, and a 50px
           // box clipped it once the reader raised their system font size.

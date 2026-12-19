@@ -10,6 +10,7 @@ void main() {
         'publication': 'Medium',
         'publishedAt': '2026-09-18T10:00:00.000Z',
         'wordCount': 1600,
+        'imageUrl': 'https://miro.medium.com/v2/cover.jpg',
       });
       expect(meta.title, 'The Future of Flutter');
       expect(meta.author, 'John Doe');
@@ -17,6 +18,18 @@ void main() {
       expect(meta.publishedAt, isNotNull);
       expect(meta.wordCount, 1600);
       expect(meta.readingTimeMinutes, 8);
+      expect(meta.imageUrl, 'https://miro.medium.com/v2/cover.jpg');
+    });
+
+    test('cleanImageUrl accepts only http(s) URLs with a host', () {
+      expect(
+        ArticleMeta.cleanImageUrl('  https://miro.medium.com/a.jpg  '),
+        'https://miro.medium.com/a.jpg',
+      );
+      expect(ArticleMeta.cleanImageUrl(''), isNull);
+      expect(ArticleMeta.cleanImageUrl('data:image/png;base64,abc'), isNull);
+      expect(ArticleMeta.cleanImageUrl('javascript:alert(1)'), isNull);
+      expect(ArticleMeta.cleanImageUrl('/relative/path.jpg'), isNull);
     });
 
     test('drops the mirror suffix from an extracted title', () {
@@ -56,11 +69,13 @@ void main() {
         author: 'A',
         publication: 'P',
         wordCount: 100,
+        imageUrl: 'https://miro.medium.com/v2/hero.png',
       );
       final restored = ArticleMeta.fromJson(meta.toJson());
       expect(restored.title, 'T');
       expect(restored.author, 'A');
       expect(restored.wordCount, 100);
+      expect(restored.imageUrl, 'https://miro.medium.com/v2/hero.png');
     });
   });
 }

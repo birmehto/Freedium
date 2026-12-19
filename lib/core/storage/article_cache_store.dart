@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../models/article_meta.dart';
@@ -34,11 +34,11 @@ class ArticleCacheStore {
   /// otherwise evict everything else and still be useless offline.
   static const int maxArticleBytes = 2 * 1024 * 1024;
 
-  /// How many candidates one eviction pass looks at.
-  ///
-  /// Bounded so a badly over-budget cache does not turn a single save into a
-  /// scan of the whole table; the next save carries on from there.
+  /// How many candidates one eviction query reads at a time.
   static const int _evictionBatchSize = 8;
+
+  /// Hard cap on eviction passes inside a single save to keep writes bounded.
+  static const int _maxEvictionPasses = 16;
 
   final AppDatabase _database;
 
@@ -68,6 +68,114 @@ class ArticleCacheStore {
             .getSingleOrNull();
 
     return row != null;
+  }
+
+  /// URLs that currently have an offline HTML copy stored (reads no bodies).
+  Future<Set<String>> cachedUrls() async {
+    final rows = await (_database.selectOnly(
+      _database.cachedArticles,
+    )..addColumns([_database.cachedArticles.url])).get();
+
+    return {for (final row in rows) ?row.read(_database.cachedArticles.url)};
+  }
+
+  /// Extracts a lead thumbnail URL from cached HTML for each requested [urls]
+  /// entry that is stored offline.
+  ///
+  /// Used only as a fallback for favorites saved before `imageUrl` was
+  /// captured on save.
+  Future<Map<String, String>> cachedImageUrlsFor(Iterable<String> urls) async {
+    final keys = {for (final url in urls) url.trim()}..remove('');
+    if (keys.isEmpty) return const {};
+
+    final rows = await (_database.select(
+      _database.cachedArticles,
+    )..where((table) => table.url.isIn(keys))).get();
+
+    final result = <String, String>{};
+    for (final row in rows) {
+      final image = extractFirstImageUrl(row.html, baseUrl: row.url);
+      if (image != null) result[row.url] = image;
+    }
+    return result;
+  }
+
+  static final RegExp _imgTagPattern = RegExp(
+    r'<img\b[^>]*>',
+    caseSensitive: false,
+  );
+  static final RegExp _srcAttrPattern = RegExp(
+    r'''\b(?:data-src|data-original|data-lazy-src|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''',
+    caseSensitive: false,
+  );
+  static final RegExp _sizeAttrPattern = RegExp(
+    r'''\b(?:width|height)\s*=\s*["']?(\d+)["']?''',
+    caseSensitive: false,
+  );
+  static final RegExp _smallOrDecorativePattern = RegExp(
+    r'rounded-full|avatar|favicon|logo|emoji|/(?:fit/c/|resize:fill[:/])(?:[1-9]\d?|1[01]\d)\b',
+    caseSensitive: false,
+  );
+
+  /// Picks the first likely content image URL from saved article HTML.
+  static String? extractFirstImageUrl(String html, {String? baseUrl}) {
+    final base = baseUrl == null ? null : Uri.tryParse(baseUrl);
+    for (final match in _imgTagPattern.allMatches(html)) {
+      final tag = match.group(0)!;
+      if (_smallOrDecorativePattern.hasMatch(tag)) continue;
+
+      final tooSmall = _sizeAttrPattern.allMatches(tag).any((sizeMatch) {
+        final px = int.tryParse(sizeMatch.group(1) ?? '');
+        return px != null && px > 0 && px < 120;
+      });
+      if (tooSmall) continue;
+
+      final candidates = <String>[];
+      for (final attr in _srcAttrPattern.allMatches(tag)) {
+        final raw = attr.group(1) ?? attr.group(2) ?? attr.group(3) ?? '';
+        final unescaped = raw
+            .replaceAll('&amp;', '&')
+            .replaceAll('&quot;', '"')
+            .trim();
+        if (unescaped.isEmpty ||
+            unescaped.startsWith('data:') ||
+            unescaped.startsWith('blob:')) {
+          continue;
+        }
+        // Prefer lazy-load attributes if a non-empty src also exists.
+        if (attr.group(0)!.toLowerCase().startsWith('data-')) {
+          candidates.insert(0, unescaped);
+        } else {
+          candidates.add(unescaped);
+        }
+      }
+
+      for (final candidate in candidates) {
+        final resolved = base == null
+            ? candidate
+            : base.resolve(candidate).toString();
+        final cleaned = ArticleMeta.cleanImageUrl(resolved);
+        if (cleaned != null) return cleaned;
+      }
+    }
+    return null;
+  }
+
+  /// Byte length of the stored HTML for [key], or `null` when absent.
+  ///
+  /// Avoids reading multi-megabyte article bodies into RAM just to track the
+  /// running total on overwrite or removal.
+  Future<int?> _byteSizeOfRow(String key) async {
+    final row = await _database
+        .customSelect(
+          'SELECT LENGTH(CAST(html AS BLOB)) AS byte_count '
+          'FROM cached_articles WHERE url = ? LIMIT 1',
+          variables: [Variable.withString(key)],
+          readsFrom: {_database.cachedArticles},
+        )
+        .getSingleOrNull();
+
+    return row?.read<int>('byte_count');
   }
 
   /// Keeps (or refreshes) the copy of one article.
@@ -105,7 +213,7 @@ class ArticleCacheStore {
     }
 
     try {
-      final previous = await read(key);
+      final previousBytes = await _byteSizeOfRow(key);
 
       await _database
           .into(_database.cachedArticles)
@@ -124,9 +232,8 @@ class ArticleCacheStore {
 
       // The new body replaced whatever was there, so only the difference counts
       // towards the total.
-      cachedBytes.value +=
-          size - (previous == null ? 0 : _sizeOf(previous.html));
-      if (previous == null) cachedCount.value += 1;
+      cachedBytes.value += size - (previousBytes ?? 0);
+      if (previousBytes == null) cachedCount.value += 1;
 
       await _evictOverflow(keep, protecting: key);
       return true;
@@ -165,14 +272,14 @@ class ArticleCacheStore {
     final key = url.trim();
     if (key.isEmpty) return;
 
-    final removed = await read(key);
-    if (removed == null) return;
+    final removedBytes = await _byteSizeOfRow(key);
+    if (removedBytes == null) return;
 
     await (_database.delete(
       _database.cachedArticles,
     )..where((table) => table.url.equals(key))).go();
 
-    _forget(_sizeOf(removed.html));
+    _forget(removedBytes);
   }
 
   /// Recounts the cache, for a store that has just been opened.
@@ -216,24 +323,28 @@ class ArticleCacheStore {
     final pinned = {for (final url in keep) url.trim()}..remove('');
     pinned.add(protecting.trim());
 
-    // Pinned articles are excluded by the query rather than skipped inside the
-    // loop: a batch spent on rows that cannot be evicted frees nothing, so a
-    // store full of favorites could never get back under the ceiling.
-    final oldest =
-        await (_database.select(_database.cachedArticles)
-              ..where((table) => table.url.isNotIn(pinned))
-              ..orderBy([(table) => OrderingTerm.asc(table.savedAt)])
-              ..limit(_evictionBatchSize))
-            .get();
-
-    for (final row in oldest) {
+    // Walk batches until back under budget or no evictable rows remain.
+    for (var pass = 0; pass < _maxEvictionPasses; pass++) {
       if (cachedBytes.value <= maxCacheBytes) break;
 
-      await (_database.delete(
-        _database.cachedArticles,
-      )..where((table) => table.url.equals(row.url))).go();
+      final oldest =
+          await (_database.select(_database.cachedArticles)
+                ..where((table) => table.url.isNotIn(pinned))
+                ..orderBy([(table) => OrderingTerm.asc(table.savedAt)])
+                ..limit(_evictionBatchSize))
+              .get();
 
-      _forget(_sizeOf(row.html));
+      if (oldest.isEmpty) break;
+
+      for (final row in oldest) {
+        if (cachedBytes.value <= maxCacheBytes) break;
+
+        await (_database.delete(
+          _database.cachedArticles,
+        )..where((table) => table.url.equals(row.url))).go();
+
+        _forget(_sizeOf(row.html));
+      }
     }
 
     if (cachedBytes.value > maxCacheBytes) {

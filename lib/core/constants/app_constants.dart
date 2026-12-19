@@ -9,6 +9,12 @@ abstract final class AppConstants {
   /// The Play Store package, used by the "Rate us" setting.
   static const String playStoreId = 'com.bir.freedium';
 
+  /// Support / feedback contact address.
+  static const String feedbackEmail = 'birmehto@gmail.com';
+
+  /// Project source repository URL.
+  static const String githubUrl = 'https://github.com/birmehto/Freedium';
+
   /// Browser fallback when no Play Store app is installed (e.g. desktop).
   static const String playStoreUrl =
       'https://play.google.com/store/apps/details?id=$playStoreId';

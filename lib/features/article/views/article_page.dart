@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../settings/widgets/reader_appearance_sheet.dart';
 import '../controllers/article_controller.dart';
 import '../models/article_request.dart';
+import '../widgets/article_loading_shimmer.dart';
 import '../widgets/article_webview.dart';
 
 /// The reader screen: a WebView wrapped in the app's editorial chrome.
@@ -60,10 +61,7 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
     final rule = AppTheme.rule(context);
     final paper = AppTheme.paper(context);
 
-    final rawTitle = state.articleTitle;
-    final displayTitle = rawTitle.length > 42
-        ? '${rawTitle.substring(0, 39)}…'
-        : rawTitle;
+    final displayTitle = state.articleTitle.trim();
 
     // At a large system text scale the title needs the whole bar, and pinning
     // the estimate next to it leaves the two touching. The estimate is a
@@ -138,6 +136,10 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
               controller: _controller,
             ),
           ],
+          if (state.isInitialLoad && state.errorMessage.isEmpty)
+            const Positioned.fill(
+              child: IgnorePointer(child: ArticleLoadingShimmer()),
+            ),
           if (state.isLoading)
             Positioned(
               top: 0,
@@ -170,12 +172,6 @@ class _ArticlePageState extends ConsumerState<ArticlePage> {
             Positioned.fill(
               child: AppAnimator.entrance(
                 child: _ErrorState(state: state, controller: _controller),
-              ),
-            ),
-          if (state.isInitialLoad && state.errorMessage.isEmpty)
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: Center(child: CircularProgressIndicator()),
               ),
             ),
         ],
@@ -325,7 +321,8 @@ class _ActionStrip extends StatelessWidget {
                   icon: LucideIcons.palette,
                   label: 'Style',
                   color: ink,
-                  onTap: () => showReaderAppearanceSheet(context),
+                  onTap: () =>
+                      showReaderAppearanceSheet(context, showPreview: false),
                 ),
                 _Action(
                   icon: LucideIcons.share2,

@@ -99,10 +99,13 @@ abstract final class MirrorCatalog {
       urlTemplate: 'https://freedium-mirror-web.vercel.app/read?url={original}',
     ),
     MirrorSource(
-      id: 'freedium-legacy',
-      name: 'Freedium (backup)',
-      url: 'https://freedium.cfd/',
-      urlTemplate: 'https://freedium.cfd/{original}',
+      id: 'scribe',
+      name: 'Scribe',
+      url: 'https://scribe.rawbit.ninja/',
+      // Scribe expects the full original URL as a path segment (it redirects
+      // to an encoded form itself); the encoded `{original}` variant answers
+      // 404 for URLs carrying a query string.
+      urlTemplate: 'https://scribe.rawbit.ninja/{url}',
     ),
     MirrorSource(
       id: 'archive-ph',

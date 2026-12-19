@@ -100,6 +100,31 @@ void main() {
       expect(lightCss, contains('.token.keyword'));
       expect(lightCss, contains('.token.string'));
     });
+
+    test('keeps inline code wrapping and link descendants legible', () {
+      final css = _css();
+
+      expect(css, contains('display: inline !important;'));
+      expect(css, contains('box-decoration-break: clone !important;'));
+      expect(css, contains('article :is(a, .prose a) :not('));
+    });
+
+    test('keeps code monospace when a custom body font is selected', () {
+      final customCss = _css(fontFamily: 'Georgia');
+
+      expect(customCss, contains('font-family: "Georgia"'));
+      expect(customCss, contains('ui-monospace'));
+    });
+
+    test('styles reading progress, optimal measure, and inline semantics', () {
+      final css = _css();
+
+      expect(css, contains('max-width: 70ch'));
+      expect(css, contains('#freedium-read-progress'));
+      expect(css, contains('article mark'));
+      expect(css, contains('article hr'));
+      expect(css, contains('article kbd'));
+    });
   });
 
   group('font family sanitization', () {
@@ -201,16 +226,45 @@ void main() {
       expect(script, contains('stopImmediatePropagation'));
       expect(script, contains('capture: true'));
     });
+
+    test(
+      'clears early timer, promotes lazy images, and skips sync on retry',
+      () {
+        final script = ReaderTheme.injectCssScript('a{}');
+
+        expect(script, contains('__freediumEarlyTimer'));
+        expect(script, contains('data-src'));
+        expect(script, contains('data-srcset'));
+        expect(script, contains('__freediumReadProgress'));
+        expect(script, contains('freedium-read-progress'));
+        expect(script, contains("if (status !== 'retry')"));
+      },
+    );
+
+    test('extractArticleHtmlJs strips the reading progress bar', () {
+      expect(
+        ReaderTheme.extractArticleHtmlJs,
+        contains('#freedium-read-progress'),
+      );
+    });
   });
 
   group('metadata script', () {
     test('strips the mirror suffix from the document title', () {
-      // A mirror's own <title> ends in " - Freedium"; falling back to it would
-      // leak that suffix into the library and the delete dialog.
+      // A mirror's own <title> ends in " - Freedium" / "— Freedium Mirror";
+      // falling back to it would leak that suffix into the library and dialog.
       const script = ReaderTheme.extractMetaJs;
 
       expect(script, contains(r'[|\u2013\u2014-]'));
       expect(script, contains('Freedium'));
+      expect(script, contains('Mirror'));
+    });
+
+    test('extracts an article image URL preferring og:image', () {
+      const script = ReaderTheme.extractMetaJs;
+
+      expect(script, contains('meta[property="og:image"]'));
+      expect(script, contains('imageUrl'));
     });
   });
 
@@ -235,6 +289,8 @@ void main() {
       expect(early, contains('if (!root) return false;'));
       expect(early, contains('setInterval'));
       expect(early, contains('getElementById(id)'));
+      expect(early, contains('getElementById(finalId)'));
+      expect(early, contains('__freediumEarlyTimer'));
     });
   });
 
@@ -359,13 +415,16 @@ void main() {
   group('popup blocking', () {
     const script = ReaderTheme.popupBlockingJs;
 
-    test('stops new windows at the source', () {
+    test('stops new windows at the source and navigates clicked links', () {
       // The plugin auto-enables `supportMultipleWindows`, so `window.open`
       // and `target="_blank"` clicks must never reach `onCreateWindow`, whose
       // first load can land back in this WebView.
       expect(script, contains("Object.defineProperty(window, 'open'"));
       expect(script, contains('closest(event.target, \'a\')'));
       expect(script, contains('preventDefault'));
+      expect(script, contains('window.location.assign(href)'));
+      expect(script, contains('__freediumPopupGuard'));
+      expect(script, contains('el.nodeType !== 1'));
     });
 
     test('keeps only the guard, not platform- or CSS-owned work', () {

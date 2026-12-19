@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,7 +7,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../controllers/support_controller.dart';
 
-/// Displays the support dialog with options to rate the app or donate.
+/// Displays the support dialog: a quiet editorial card with the brand mark, a
+/// short message, and icon-led rows to donate, rate, share, or star.
 void showSupportDialog(BuildContext context) {
   final container = ProviderScope.containerOf(context);
   final controller = container.read(supportControllerProvider);
@@ -17,73 +16,249 @@ void showSupportDialog(BuildContext context) {
 
   showDialog<void>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppTheme.paper(dialogContext),
-      surfaceTintColor: Colors.transparent,
-      title: Text(
-        'Support Freedium',
-        style: GoogleFonts.sourceSerif4(
-          fontSize: 21,
-          fontWeight: FontWeight.w600,
-          color: AppTheme.ink(dialogContext),
+    builder: (dialogContext) {
+      final ink = AppTheme.ink(dialogContext);
+      final muted = AppTheme.muted(dialogContext);
+      final rule = AppTheme.rule(dialogContext);
+      final accent = AppTheme.accent(dialogContext);
+      final paper = AppTheme.paper(dialogContext);
+
+      void choose(VoidCallback action) {
+        Navigator.of(dialogContext).pop();
+        action();
+      }
+
+      return Dialog(
+        backgroundColor: paper,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: rule),
         ),
-      ),
-      content: Text(
-        'Freedium is free, ad-free, and has exactly zero pop-ups asking for '
-        'your credit card.\n\n'
-        'If it just rescued you from a paywall, a coffee keeps the developer '
-        'awake and a rating tells other readers where to look. Pick whichever '
-        'feels right.',
-        style: Theme.of(dialogContext).textTheme.bodyMedium
-            ?.copyWith(color: AppTheme.muted(dialogContext), height: 1.5),
-      ),
-      actions: [
-        SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  unawaited(controller.buyCoffee());
-                },
-                icon: const Icon(LucideIcons.coffee, size: 18),
-                label: const Text('Buy me a coffee'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.ink(dialogContext),
-                  foregroundColor: AppTheme.paper(dialogContext),
-                  elevation: 0,
-                  shape: const RoundedRectangleBorder(),
-                ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          'assets/images/app_icon.png',
+                          width: 46,
+                          height: 46,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Support Freedium',
+                              style: GoogleFonts.sourceSerif4(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w700,
+                                color: ink,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Free, open-source, and ad-free.',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'No paywalls, no trackers, no pop-ups. If Freedium just '
+                    'rescued a story for you, here’s how to keep it going:',
+                    style: Theme.of(dialogContext).textTheme.bodyMedium
+                        ?.copyWith(color: muted, height: 1.5),
+                  ),
+                  const SizedBox(height: 14),
+                  _SupportRow(
+                    icon: LucideIcons.coffee,
+                    title: 'Buy me a coffee',
+                    subtitle: 'Keep the app free & ad-free',
+                    tint: accent,
+                    iconColor: accent,
+                    animateIcon: true,
+                    onTap: () => choose(controller.buyCoffee),
+                  ),
+                  Divider(height: 1, color: rule),
+                  _SupportRow(
+                    icon: LucideIcons.star,
+                    title: 'Rate us',
+                    subtitle: 'Help other readers find it',
+                    tint: rule,
+                    iconColor: ink,
+                    onTap: () => choose(settings.rateApp),
+                  ),
+                  Divider(height: 1, color: rule),
+                  _SupportRow(
+                    icon: LucideIcons.share2,
+                    title: 'Share the app',
+                    subtitle: 'Tell a friend',
+                    tint: rule,
+                    iconColor: ink,
+                    onTap: () => choose(controller.shareApp),
+                  ),
+                  Divider(height: 1, color: rule),
+                  _SupportRow(
+                    icon: LucideIcons.code,
+                    title: 'Star on GitHub',
+                    subtitle: 'Browse the source',
+                    tint: rule,
+                    iconColor: ink,
+                    onTap: () => choose(settings.openGitHub),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: muted,
+                      textStyle: const TextStyle(fontSize: 13),
+                    ),
+                    child: const Text('Not now, I’m reading'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  unawaited(settings.rateApp());
-                },
-                icon: const Icon(LucideIcons.star, size: 18),
-                label: const Text('Rate us'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.ink(dialogContext),
-                  side: BorderSide(color: AppTheme.rule(dialogContext)),
-                  shape: const RoundedRectangleBorder(),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.muted(dialogContext),
-                  textStyle: const TextStyle(fontSize: 12),
-                ),
-                child: const Text('Not now, I’m reading'),
-              ),
-            ],
+            ),
           ),
         ),
-      ],
-    ),
+      );
+    },
   );
+}
+
+class _SupportRow extends StatelessWidget {
+  const _SupportRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.tint,
+    required this.iconColor,
+    required this.onTap,
+    this.animateIcon = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color tint;
+  final Color iconColor;
+  final VoidCallback onTap;
+
+  /// Gives the leading icon a gentle idle float (used for the coffee cup).
+  final bool animateIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppTheme.ink(context);
+    final muted = AppTheme.muted(context);
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: animateIcon
+                  ? _FloatingIcon(icon: icon, color: iconColor)
+                  : Icon(icon, size: 19, color: iconColor),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A leading icon that drifts gently up and down, so the coffee cup reads as
+/// alive without drawing the eye away from the copy.
+class _FloatingIcon extends StatefulWidget {
+  const _FloatingIcon({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  State<_FloatingIcon> createState() => _FloatingIconState();
+}
+
+class _FloatingIconState extends State<_FloatingIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat(reverse: true);
+
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeInOut,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, -1.8 * _t.value),
+          child: Transform.scale(scale: 1 + 0.04 * _t.value, child: child),
+        );
+      },
+      child: Icon(widget.icon, size: 19, color: widget.color),
+    );
+  }
 }

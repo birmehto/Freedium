@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Frequently Asked Questions
+    url: https://github.com/birmehto/Freedium#faq
+    about: Check supported links, mirror issues, and privacy details before opening an issue.
