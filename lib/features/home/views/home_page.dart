@@ -45,7 +45,7 @@ class _Explainer extends StatelessWidget {
 
   static const _steps = [
     ('1', 'Copy a link', 'Find a Medium story worth reading.'),
-    ('2', 'Paste it here', 'Drop the URL into the field above.'),
+    ('2', 'Paste it here', 'Paste above or Share to Freedium.'),
     ('3', 'Read in peace', 'Just the words, with nothing in the way.'),
   ];
 
